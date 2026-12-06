@@ -45,8 +45,14 @@ Modern JavaScript works: `let`/`const`, arrow functions, `for…of`, `String.pro
   Security, GUI, Graphics, Engine, Settings, retain, release, UID, Url, Attributes, DateTime, getPlatform, sleep.
 - `Host.IO`: File, findFiles, openTextFile, createTextFile, loadJsonFile, XmlTree, toBase64, fromBase64,
   openPackage, createPackage, getDevelopmentFileLocation.
-- Text file objects: `endOfStream`, `readLine`, `writeLine`, **`writeString`** (undocumented; accepts strings,
-  Uint8Array and ArrayBuffer without error, output still being checked).
+- Text file objects: `endOfStream`, `readLine`, `writeLine`, `writeString` (undocumented, returns 1).
+  **Scripts cannot write binary files** (tested with probe v1.2):
+  - Strings are written as **UTF-8**: characters 128–255 become two bytes each (e.g. U+0080 → `C2 80`).
+  - A character 0 ends the string: nothing after it is written (`writeString` of 0–255 produced an empty file,
+    `writeLine` of it produced just CRLF).
+  - `Uint8Array` and `ArrayBuffer` are accepted but write nothing (0-byte files).
+  - `Host.Classes.createInstance` of guessed stream classes returns null.
+  So binary formats such as MIDI can't be produced directly; write text (e.g. JSON) and convert elsewhere.
 - `Uint8Array` and `ArrayBuffer` exist; `TextEncoder` does not.
 - Track: channel, mediaType ("Music"/"Audio"), mediaType2 ("Pattern" for instrument tracks), number, trackIndex,
   parentFolderID, trackID, isGlobalTrack, layers, name, start, length, offset, isMuted, color, **envelopes**,
@@ -56,4 +62,6 @@ Modern JavaScript works: `let`/`const`, arrow functions, `for…of`, `String.pro
 - Track list (context.mainTrackList) iterates tracks; `track.createIterator()` yields its parts.
 - Instrument part: name, start, length, offset, isMuted, **envelopes**, createSequenceIterator(), createIterator() (null),
   asEventList(), getTrack(), getRoot(), getSoundVariationForNote(), getLyricsForNote().
-- Sequence iterator items list only region, offset and time objects when enumerated; note fields are read by name.
+- Sequence iterator items list only region, offset and time objects when enumerated; note fields are read by name:
+  `pitch`, `velocity` (0–1), `start`, `end`, `length` (beats), `isMuted`, `selected`.
+- `part.envelopes` and `track.envelopes` expose only `isEmpty()`: CC / pitch bend lanes are not readable this way.
