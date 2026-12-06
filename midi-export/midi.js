@@ -60,19 +60,25 @@
     const byId = new Map(sess.tracks.filter(t => t.type === 'Instrument').map(t => [t.trackId, t]));
     const tracks = song.tracks.map(t => {
       const info = byId.get(t.id) || {};
-      let notes = 0, ccs = 0;
-      for (const p of t.parts) { const part = song.parts.get(song.pool[p.clipId]); if (!part || p.mute) continue; const ev = getKey(part.doc, 'events'); notes += ev ? ev.v.items.length : 0; const envs = envelopesOf(part.doc); if (envs) for (const e of envs.items) ccs += eventsOf(e).length; }
+      let notes = 0, ccs = 0, notesAll = 0;
+      for (const p of t.parts) {
+        const part = song.parts.get(song.pool[p.clipId]); if (!part) continue;
+        const ev = getKey(part.doc, 'events'), n = ev ? ev.v.items.length : 0; notesAll += n;
+        if (p.mute) continue;
+        notes += n; const envs = envelopesOf(part.doc); if (envs) for (const e of envs.items) ccs += eventsOf(e).length;
+      }
       return { id: t.id, name: t.name, mute: !!(t.mute || info.mute), parts: t.parts, instrument: info.instrument ? info.instrument.plugin + (info.instrument.label ? ' (' + info.instrument.label + ')' : '') : '',
-        gain: info.volume, pan: info.pan, volumeText: info.volume || '', panText: info.pan || '', notes, ccs };
-    });
+        gain: info.volume, pan: info.pan, volumeText: info.volume || '', panText: info.pan || '', notes, notesAll, ccs };
+    }).filter(t => t.notesAll > 0); // tracks with no notes at all (even in muted parts) aren't listed
+    const hidden = song.tracks.length - tracks.length;
     // default assignment: drums -> 10, others 1, 2, 3... skipping 10; past 15 melodic tracks, channels are reused
     const pool = [...Array(16).keys()].filter(c => c !== DRUM_CH); let next = 0;
     const assign = tracks.map(t => {
-      const g = guessSound(t.name, t.instrument), include = t.notes > 0 || t.ccs > 0;
+      const g = guessSound(t.name, t.instrument), include = true;
       if (g && g.drums) return { include, channel: DRUM_CH, program: 0 };
       return { include, channel: pool[include ? next++ % pool.length : 0], program: g ? g.program : 0 };
     });
-    return { song, session: sess, tracks, assign };
+    return { song, session: sess, tracks, assign, hidden };
   }
 
   // ---------- event gathering ----------

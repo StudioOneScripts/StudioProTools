@@ -135,11 +135,11 @@ async function openFile(f) {
   try {
     data = await M.loadForExport(new Uint8Array(await f.arrayBuffer()));
     fileBase = f.name.replace(/\.song$/i, '');
-    if (!data.tracks.length) { status('This song has no instrument tracks, so there is no MIDI to export.', true); for (const id of ['s1','s2','s3']) $(id).hidden = true; return; }
+    if (!data.tracks.length) { status(data.hidden ? 'None of the instrument tracks in this song have notes, so there is no MIDI to export.' : 'This song has no instrument tracks, so there is no MIDI to export.', true); for (const id of ['s1','s2','s3']) $(id).hidden = true; return; }
     channels = Array.from({ length: 16 }, (_, c) => ({ program: c === D ? 0 : 0, set: false }));
     data.assign.forEach(a => { if (a.include && !channels[a.channel].set) { channels[a.channel] = { program: a.program, set: true }; } });
     const s = data.session.session;
-    $('meta').textContent = [s.title, (s.tempo ? s.tempo + ' BPM' : ''), s.timeSig, data.tracks.length + ' instrument track' + (data.tracks.length === 1 ? '' : 's')].filter(Boolean).join(' · ');
+    $('meta').textContent = [s.title, (s.tempo ? s.tempo + ' BPM' : ''), s.timeSig, data.tracks.length + ' instrument track' + (data.tracks.length === 1 ? '' : 's') + ' with notes', data.hidden ? data.hidden + ' empty track' + (data.hidden === 1 ? '' : 's') + ' not shown' : ''].filter(Boolean).join(' · ');
     renderAll(); for (const id of ['s1','s2','s3']) $(id).hidden = false; $('result').textContent = '';
     status('Loaded ' + f.name + '.');
   } catch (e) { status(e.message || String(e), true); }
