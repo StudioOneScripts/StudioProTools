@@ -40,6 +40,13 @@ The XML uses `x:id` attributes with no namespace declaration, which makes strict
 
 Several parts (and tracks) can share one clip, for example ghost copies.
 
+`MusicPart` attributes (positions in beats):
+- `start`: where the part sits on the timeline. Missing = 0.
+- `length`: the part's length. Notes and CC events in the clip past `offset + length` don't play (trimmed end).
+  Notes that cross the end are cut there.
+- `offset`: where in the clip the part starts (trimmed start). Seen on audio events; assumed the same for MIDI parts.
+- `mute="1"`: muted part. `transpose`: semitones added to every note. `velocity`: Inspector velocity (non-zero not yet seen).
+
 ## `.musicx` performance data
 
 Binary [UBJSON](https://ubjson.org) (big-endian). Decoded, it looks like this:
@@ -60,7 +67,9 @@ Binary [UBJSON](https://ubjson.org) (big-endian). Decoded, it looks like this:
 - Each CC lane is one envelope whose `identity` is `Control/<cc number>`. `title` is a display name
   (Studio Pro isn't consistent about it, e.g. both `Volume` and `Channel Volume` appear for CC7).
 - Parts can contain empty envelopes (a lane with no events).
-- Other envelope identities (pitch bend, aftertouch) haven't been mapped yet.
+- `Control/128` is **pitch bend** (title "Pitch Bend", 0.5 = centre, `autoreset: 1` = return to centre after the part).
+  Aftertouch is assumed to be `Control/129` (not yet confirmed with a real song).
+- CC lanes are stored as discrete events (two points at the same time = a jump); they are exported as-is.
 
 `lib/songfile.js` decodes UBJSON into a type-preserving tree, so a part that isn't changed
 re-encodes byte-for-byte identical.
