@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ClassFactory>
+	<ScriptClass
+		classID="{BFD0B44A-B81C-46D7-BD74-B8EC50E6141D}"
+		metaClassID="{0F52D15C-42E5-48DA-BCD2-146AF86BA0F7}"
+		category="EditTask"
+		subCategory="TrackEdit"
+		name="StudioProTools Probe"
+		sourceFile="probe.js"
+		functionName="createInstance">
+		<Attribute id="menuPriority" value="0"/>
+		<Attribute id="commandCategory" value="StudioProTools"/>
+		<Attribute id="TrackContextMenu" value="1"/>
+	</ScriptClass>
+</ClassFactory>
