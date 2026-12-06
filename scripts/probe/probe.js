@@ -51,6 +51,46 @@ function values(o) {
 }
 
 // Call zero-argument getters/creators whose names look relevant to controller data. Never calls anything that changes things.
+var NOTE_PROPS = ['pitch', 'velocity', 'start', 'end', 'length', 'isMuted', 'selected', 'channel', 'noteId', 'releaseVelocity', 'tuning', 'type', 'mediaType', 'name', 'value', 'id'];
+var ENV_PROPS = ['identity', 'title', 'name', 'id', 'count', 'length', 'numEnvelopes', 'numPoints', 'numEvents', 'size', 'isEmpty', 'controller', 'type', 'autoreset', 'start', 'value', 'end', 'time', 'position'];
+// Read named properties directly (native accessors don't always show up when listing).
+function named(o, props) {
+  var out = [];
+  for (var i = 0; i < props.length; i++) { var v; try { v = o[props[i]]; } catch (e) { continue; } if (v === undefined) continue;
+    out.push(props[i] + '=' + ((v !== null && typeof v === 'object') ? '[object]' : String(v))); }
+  return out.join(', ');
+}
+// Look inside an envelopes container: members, named props, and the usual ways of getting items out of it.
+function dumpEnvelopes(envs, label) {
+  if (!envs) { log(label + ': none'); return; }
+  log(label + ' members: ' + members(envs).join(', '));
+  log(label + ' named: ' + named(envs, ENV_PROPS));
+  var got = [];
+  var tryGet = function (how, fn) { try { var x = fn(); if (x !== undefined && x !== null) { got.push(x); log(label + '.' + how + ' -> ' + describe(x)); } } catch (e) { log(label + '.' + how + ' threw: ' + e); } };
+  var m = members(envs).join(',');
+  if (/createIterator/.test(m)) tryGet('createIterator()', function () { var it = envs.createIterator(); var a = []; iterate(it, 20, function (x) { a.push(x); }); got = got.concat(a); return a.length + ' items'; });
+  for (var i = 0; i < 4; i++) {
+    if (/getEnvelope:/.test(m)) tryGet('getEnvelope(' + i + ')', function () { return envs.getEnvelope(i); });
+    if (/getAt:/.test(m)) tryGet('getAt(' + i + ')', function () { return envs.getAt(i); });
+    if (/\bat:/.test(m)) tryGet('at(' + i + ')', function () { return envs.at(i); });
+    if (/getItem:/.test(m)) tryGet('getItem(' + i + ')', function () { return envs.getItem(i); });
+    try { if (envs[i] !== undefined) { got.push(envs[i]); log(label + '[' + i + '] -> ' + describe(envs[i])); } } catch (e) {}
+  }
+  try { for (var k in envs) log(label + ' for-in key: ' + k); } catch (e) {}
+  // first envelope found: look at its points
+  for (var g = 0; g < got.length; g++) {
+    var env = got[g]; if (!env || typeof env !== 'object') continue;
+    log(label + ' item: ' + named(env, ENV_PROPS) + ' | members: ' + members(env).join(', '));
+    var em = members(env).join(',');
+    var pts = [];
+    try { if (/createIterator/.test(em)) iterate(env.createIterator(), 8, function (pt) { pts.push(pt); }); } catch (e) { log('  points iterator threw: ' + e); }
+    for (var q = 0; q < 5 && pts.length < 5; q++) { try { if (/getPoint:/.test(em)) pts.push(env.getPoint(q)); } catch (e) {} }
+    for (var r = 0; r < pts.length; r++) if (pts[r]) log('  point ' + r + ': ' + named(pts[r], ENV_PROPS) + ' | members: ' + members(pts[r]).join(', '));
+    probeCalls(env, label + ' item');
+    if (g >= 2) break;
+  }
+}
+
 var INTERESTING = /envelope|control|automation|curve|sequence|event|controller|midi|note|cc|part|clip|range|tempo|value|point|lane|expression|bend|pressure|iterator/i;
 var DANGEROUS = /remove|delete|set|insert|add|clear|move|split|merge|apply|perform|quantize|transpose|select|edit|create(Track|Event|Part|Region)|write|save|close|undo|redo/i;
 function probeCalls(o, label) {
@@ -98,20 +138,17 @@ function testBytes() {
           log('a) read back ' + back.length + ' chars; ' + diffs + ' differ from 0..255' + (first >= 0 ? ' (first at ' + first + ')' : ''));
         }
       } catch (e) { log('a) openTextFile read-back threw: ' + e); }
-      // b) any other write-like methods on the same kind of object
-      var g = Host.IO.createTextFile(Host.Url('local://$USERCONTENT/StudioProTools-bytes-othermethods.bin'));
-      var fm = members(g);
-      for (var i = 0; i < fm.length; i++) {
-        var n = fm[i].split(':')[0];
-        if (n === 'writeLine' || n === 'close' || !/write|put|append/i.test(n)) continue;
-        try { g[n](all); log('b) textfile.' + n + '(string) worked'); } catch (e) { log('b) textfile.' + n + '(string) threw: ' + e); }
-        if (typeof Uint8Array !== 'undefined') {
-          var u = new Uint8Array(256); for (var j = 0; j < 256; j++) u[j] = j;
-          try { g[n](u); log('b) textfile.' + n + '(Uint8Array) worked'); } catch (e) { log('b) textfile.' + n + '(Uint8Array) threw: ' + e); }
-          try { g[n](u.buffer); log('b) textfile.' + n + '(ArrayBuffer) worked'); } catch (e) { log('b) textfile.' + n + '(ArrayBuffer) threw: ' + e); }
-        }
+      // b) writeString with different argument types, each in its own file
+      var hi = ''; for (var h = 128; h < 256; h++) hi += String.fromCharCode(h);
+      var u = new Uint8Array(256); for (var j = 0; j < 256; j++) u[j] = j;
+      var tests = [['string-all', all], ['string-high', hi], ['string-ascii', 'MThd'], ['uint8array', u], ['arraybuffer', u.buffer]];
+      for (var ti = 0; ti < tests.length; ti++) {
+        try {
+          var g = Host.IO.createTextFile(Host.Url('local://$USERCONTENT/StudioProTools-bytes-writeString-' + tests[ti][0] + '.bin'));
+          var r = g.writeString(tests[ti][1]); g.close();
+          log('b) writeString(' + tests[ti][0] + ') returned ' + describe(r));
+        } catch (e) { log('b) writeString(' + tests[ti][0] + ') threw: ' + e); }
       }
-      g.close();
     } else log('a) createTextFile returned nothing');
   } catch (e) { log('a) createTextFile threw: ' + e); }
 
@@ -155,18 +192,22 @@ function testSong(context) {
     log(''); log('Track ' + t + ': ' + values(tr));
     if (tr.mediaType !== 'Music') continue;
     if (!dumpedTrack) { dumpedTrack = true; log('  track members: ' + members(tr).join(', ')); probeCalls(tr, '  track');
+      try { dumpEnvelopes(tr.envelopes, '  track.envelopes'); } catch (e) { log('  track.envelopes threw: ' + e); }
       try { if (tr.channel) log('  channel: ' + describe(tr.channel)); } catch (e) {} }
     var it = null; try { it = tr.createIterator(); } catch (e) { log('  createIterator threw: ' + e); }
     var nParts = iterate(it, 50, function (part, i) {
       log('  part ' + i + ': ' + values(part));
-      if (dumpedPart) return; dumpedPart = true;
+      if (dumpedPart) return;
+      try { var chk = part.createSequenceIterator(); if (!chk || chk.done()) return; } catch (e) {}
+      dumpedPart = true;
       log('    part members: ' + members(part).join(', '));
       probeCalls(part, 'part');
+      try { dumpEnvelopes(part.envelopes, '    part.envelopes'); } catch (e) { log('    part.envelopes threw: ' + e); }
       var seq = null; try { seq = part.createSequenceIterator ? part.createSequenceIterator() : null; } catch (e) { log('    createSequenceIterator threw: ' + e); }
       if (seq) {
         log('    sequence iterator members: ' + members(seq).join(', '));
         iterate(seq, 40, function (ev, k) {
-          log('    item ' + k + ': ' + values(ev));
+          if (k < 5) log('    item ' + k + ': ' + values(ev) + ' | ' + named(ev, NOTE_PROPS));
           if (!dumpedNote) { dumpedNote = true; log('      item members: ' + members(ev).join(', ')); probeCalls(ev, '      item'); }
         });
       }

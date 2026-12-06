@@ -39,3 +39,21 @@ Modern JavaScript works: `let`/`const`, arrow functions, `for…of`, `String.pro
   Colours are ABGR (`0xff000000 | b<<16 | g<<8 | r`).
 - Windows: `Host.Objects.WindowManager.openWindow(name)` / `closeWindow(name)` (names include Console, Editor, Inspector,
   MidiMonitor, TempoEditor, SignatureEditor, TrackList, …).
+
+## Findings from the probe (Studio Pro 8.2.0, Windows)
+- `Host` has: Interfaces, Results, Classes, Objects, Services, Console, Signals, Locales, SystemInfo, IO, FileTypes,
+  Security, GUI, Graphics, Engine, Settings, retain, release, UID, Url, Attributes, DateTime, getPlatform, sleep.
+- `Host.IO`: File, findFiles, openTextFile, createTextFile, loadJsonFile, XmlTree, toBase64, fromBase64,
+  openPackage, createPackage, getDevelopmentFileLocation.
+- Text file objects: `endOfStream`, `readLine`, `writeLine`, **`writeString`** (undocumented; accepts strings,
+  Uint8Array and ArrayBuffer without error, output still being checked).
+- `Uint8Array` and `ArrayBuffer` exist; `TextEncoder` does not.
+- Track: channel, mediaType ("Music"/"Audio"), mediaType2 ("Pattern" for instrument tracks), number, trackIndex,
+  parentFolderID, trackID, isGlobalTrack, layers, name, start, length, offset, isMuted, color, **envelopes**,
+  timeContext, isEmpty(), getLayer(), getLayerIndex().
+- Instrument track channel: transpose, velocity, mute, solo, label, channelType, input, recordUnit, hasInstrumentOutput,
+  getDestinationChannel(), openEditor(), findParameter().
+- Track list (context.mainTrackList) iterates tracks; `track.createIterator()` yields its parts.
+- Instrument part: name, start, length, offset, isMuted, **envelopes**, createSequenceIterator(), createIterator() (null),
+  asEventList(), getTrack(), getRoot(), getSoundVariationForNote(), getLyricsForNote().
+- Sequence iterator items list only region, offset and time objects when enumerated; note fields are read by name.
