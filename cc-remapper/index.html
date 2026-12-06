@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio Pro CC Remapper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a precise studio utility, calm and confident.
+   IDEA: a console patch bay - each rule is a cable from one CC lane to another.
+   PICTURE: the drop zone shows a CC lane being re-patched; after loading, the track list is the picture.
+   COLOUR and TYPE: console charcoal, lane blue, patch-cable orange; Barlow Condensed titles, Barlow body, Plex Mono for CC numbers.
+   LAYOUT: one centred working column, steps 1-2-3 stacked, controls full width on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#eef0f3,#16181b);--panel:light-dark(#fff,#202328);--line:light-dark(#d5d9df,#2f343b);--ink:light-dark(#15181c,#e8eaed);--mute:light-dark(#5b636e,#9aa3ad);--blue:light-dark(#1f6feb,#4c9bff);--cable:#ff7a1a;--warn:light-dark(#9a5b00,#ffc266);--bad:light-dark(#c62828,#ff7b72)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.wrap{max-width:900px;margin:0 auto;padding:clamp(24px,4vw,48px) max(4vw,16px) 64px}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:0 16px;cursor:pointer;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible,.drop:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+select{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:0 10px;width:100%}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,28px);margin-top:20px}
+.step h2{font-size:26px;display:flex;gap:12px;align-items:baseline}
+.step h2 span{color:var(--blue)}
+.note{color:var(--mute);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.back{display:inline-block;margin-bottom:14px;color:var(--blue);text-decoration:none;font-weight:600}.back:hover{text-decoration:underline}
+.hero h1{font-size:clamp(34px,6vw,52px)}
+.hero p{margin:10px 0 0;color:var(--mute);max-width:62ch}
+.drop{margin-top:24px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:center;border:2px dashed var(--line);border-radius:16px;padding:22px;background:var(--panel);cursor:pointer;transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--cable);background:color-mix(in srgb,var(--cable) 8%,var(--panel))}
+.drop svg{width:100%;height:auto;display:block}
+.drop b{font-size:22px;font-family:"Barlow Condensed",sans-serif;display:block}
+.drop .pick{margin-top:12px}
+#status{margin-top:12px;min-height:1.5em;font-weight:500}
+#status.err{color:var(--bad)}
+@media(max-width:600px){.drop{grid-template-columns:1fr}}
+</style>
+<header class="hero">
+  <a class="back" href="../">← All Studio Pro tools</a>
+  <h1>Remap recorded MIDI CCs in a Studio Pro song</h1>
+  <p>Move CC data from one controller to another (for example, Breath CC2 to Modulation CC1) on any instrument track, then download the edited song. Your file is processed entirely in your browser and is never uploaded.</p>
+</header>
+<label class="drop" id="drop" tabindex="0">
+  <svg viewBox="0 0 360 150" aria-hidden="true">
+    <rect x="0" y="8" width="360" height="56" rx="8" fill="var(--bg)"/>
+    <rect x="0" y="86" width="360" height="56" rx="8" fill="var(--bg)"/>
+    <text x="350" y="27" text-anchor="end" fill="var(--mute)" font-size="12" font-family="IBM Plex Mono">CC 2</text>
+    <text x="350" y="105" text-anchor="end" fill="var(--mute)" font-size="12" font-family="IBM Plex Mono">CC 1</text>
+    <polyline points="60,58 90,40 120,30 150,22 180,34 210,44 240,26 270,18 300,38 312,48" fill="none" stroke="var(--mute)" stroke-width="2" stroke-dasharray="4 4" opacity=".7"/>
+    <polyline points="60,136 90,118 120,108 150,100 180,112 210,122 240,104 270,96 300,116 312,126" fill="none" stroke="var(--blue)" stroke-width="3"/>
+    <path d="M44 36 C 4 60, 4 90, 44 112" fill="none" stroke="var(--cable)" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="44" cy="36" r="6" fill="var(--cable)"/><circle cx="44" cy="112" r="6" fill="var(--cable)"/>
+  </svg>
+  <div>
+    <b>Drop a .song file here</b>
+    <span class="note">Studio One or Studio Pro song, or click to choose one.</span>
+    <div class="pick"><span class="primary" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;font-weight:600">Choose song…</span></div>
+  </div>
+  <input type="file" id="file" accept=".song" hidden>
+</label>
+<div id="status" role="status" aria-live="polite"></div>
+
+<style>
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 14px;color:var(--mute);font-size:14px}
+.tracks{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.tracks li{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:start}
+.tracks .tn{font-weight:600;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;gap:6px;align-items:baseline;border-radius:999px;padding:3px 10px;background:color-mix(in srgb,var(--blue) 14%,transparent);font-size:14px;white-space:nowrap}
+.chip .mono{font-size:13px;color:var(--blue)}
+.chip.empty{background:transparent;border:1px dashed var(--line);color:var(--mute)}
+@media(max-width:600px){.tracks li{grid-template-columns:1fr;gap:6px}}
+</style>
+<section class="step" id="s1" hidden>
+  <h2><span>1</span>Tracks and the CCs they use</h2>
+  <div class="meta" id="meta"></div>
+  <ul class="tracks" id="tracks"></ul>
+  <p class="note">Counts are recorded CC events across all parts on each track. Dashed chips are CC lanes that exist but are empty. Pitch bend and aftertouch aren't listed.</p>
+</section>
+
+<style>
+.rule{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 28px minmax(0,1fr) 44px;gap:10px;align-items:end;padding:14px 0;border-bottom:1px solid var(--line)}
+.rule label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.rule .arrow{align-self:center;padding-top:20px;color:var(--cable);font-weight:700;text-align:center}
+.rule .del{padding:0;width:44px;font-size:20px;line-height:1}
+.rule .info{grid-column:1/-1;font-size:14px;color:var(--mute)}
+.rule .info .w{color:var(--warn);display:block}
+.rule .info .x{color:var(--bad);display:block}
+.addrow{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap}
+@media(max-width:600px){.rule{grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr) 44px}.rule .scope{grid-column:1/-1}}
+</style>
+<section class="step" id="s2" hidden>
+  <h2><span>2</span>Remap rules</h2>
+  <p class="note" style="margin:6px 0 0">Each rule moves every event of one CC to another CC and keeps the original values and timing. Rules run together, so you can swap two CCs. A rule for one track overrides an all-tracks rule for the same CC.</p>
+  <div id="rules"></div>
+  <div class="addrow"><button id="add">+ Add rule</button></div>
+</section>
+
+<style>
+.go{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
+#result{margin-top:14px;font-weight:500}
+#result.err{color:var(--bad)}
+.howto{margin:14px 0 0;padding-left:20px;color:var(--mute);font-size:14px}
+.howto li{margin:4px 0}
+</style>
+<section class="step" id="s3" hidden>
+  <h2><span>3</span>Download the remapped song</h2>
+  <div class="go"><button class="primary" id="export" disabled>Download remapped song</button><span class="note" id="summary"></span></div>
+  <div id="result" role="status" aria-live="polite"></div>
+  <ol class="howto">
+    <li id="renameTip" hidden>Here the file downloads as <b>…song.zip</b>. Delete the <b>.zip</b> at the end of the name so it ends in <b>.song</b>. On Windows, turn on File name extensions in File Explorer's View menu to see it.</li>
+    <li>Save it in the original song's folder so Studio Pro finds the song's audio and other media.</li>
+    <li>Open it in Studio Pro. If an editor still shows the old CC lane, use the lane selector to show the new CC.</li>
+    <li>Your original song isn't changed, but keep a backup anyway.</li>
+  </ol>
+</section>
+
+<p class="note" style="margin-top:28px">Independent tool. It isn't made or supported by Fender or PreSonus. Tested with songs saved by Studio Pro 8.2. <a href="https://github.com/StudioOneScripts/StudioProTools" style="color:var(--blue)">Source on GitHub</a>.</p>
+</div>
+
+<script src="../lib/songfile.js"></script>
+<script src="remap.js"></script>
+<script>
+{
+const { loadSong, ccName } = SongFile;
+const { summarize, applyRemap } = CCRemap;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const ccLabel = n => 'CC ' + n + ' · ' + ccName(n);
+const S = { song: null, sum: null, name: '', rules: [] };
+
+$('renameTip').hidden = !SongFile.inClaude;
+
+function status(msg, err) { const s = $('status'); s.textContent = msg; s.className = err ? 'err' : ''; }
+
+async function openFile(f) {
+  if (!f) return;
+  if (!/\.song$/i.test(f.name)) { status('Please choose a .song file.', true); return; }
+  status('Reading ' + f.name + '…');
+  try {
+    const song = await loadSong(await f.arrayBuffer());
+    S.song = song; S.sum = summarize(song); S.name = f.name.replace(/\.song$/i, ''); S.rules = [];
+    if (!song.tracks.length) { status('No instrument tracks found in this song.', true); }
+    else status('Loaded ' + f.name + '.');
+    const firstCC = firstUsedCC('all');
+    if (firstCC !== null) S.rules.push({ scope: 'all', from: firstCC, to: firstCC === 1 ? 11 : 1 });
+    renderSong(); renderRules();
+    for (const id of ['s1', 's2', 's3']) $(id).hidden = !song.tracks.length;
+    $('result').textContent = '';
+  } catch (e) { status(e.message || String(e), true); }
+}
+
+const drop = $('drop');
+$('file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } });
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); openFile(e.dataTransfer.files[0]); });
+
+function ccsIn(scope) {
+  const m = new Map();
+  const rows = scope === 'all' ? S.sum : [S.sum[scope]];
+  for (const r of rows) for (const [cc, v] of r) { const o = m.get(cc) || { events: 0, parts: 0 }; o.events += v.events; o.parts += v.parts; m.set(cc, o); }
+  return new Map([...m].sort((a, b) => a[0] - b[0]));
+}
+function firstUsedCC(scope) { for (const [cc, v] of ccsIn(scope)) if (v.events) return cc; const k = [...ccsIn(scope).keys()]; return k.length ? k[0] : null; }
+
+function renderSong() {
+  const { song, sum } = S;
+  const nParts = song.parts.size;
+  $('meta').innerHTML = [esc(S.name), song.tracks.length + ' instrument track' + (song.tracks.length === 1 ? '' : 's'), nParts + ' recorded part' + (nParts === 1 ? '' : 's'), song.generator ? esc(song.generator.replace('/', ' ')) : ''].filter(Boolean).map(x => '<span>' + x + '</span>').join('');
+  $('tracks').innerHTML = song.tracks.map((t, i) => {
+    const ccs = [...sum[i]].sort((a, b) => a[0] - b[0]);
+    const chips = ccs.length ? ccs.map(([cc, v]) => '<span class="chip' + (v.events ? '' : ' empty') + '" title="' + esc(ccName(cc)) + '"><span class="mono">CC ' + cc + '</span>' + esc(ccName(cc)) + ' · ' + v.events + '</span>').join('') : '<span class="note">No CC data</span>';
+    return '<li><span class="tn">' + esc(t.name) + '</span><span class="chips">' + chips + '</span></li>';
+  }).join('');
+}
+
+function toOptions(sel) {
+  let h = ''; for (let n = 0; n < 128; n++) h += '<option value="' + n + '"' + (n === sel ? ' selected' : '') + '>' + esc(ccLabel(n)) + '</option>'; return h;
+}
+function ruleInfo(r, i) {
+  const tracks = r.scope === 'all' ? S.song.tracks.map((_, k) => k) : [r.scope];
+  let ev = 0, parts = 0; const merges = [], out = [];
+  for (const ti of tracks) {
+    const map = new Map(); for (const x of S.rules) if (x.scope === 'all') map.set(x.from, x.to);
+    for (const x of S.rules) if (x.scope === ti) map.set(x.from, x.to);
+    if (map.get(r.from) !== r.to) continue; // overridden for this track
+    const v = S.sum[ti].get(r.from); if (v) { ev += v.events; parts += v.parts; }
+    const tgt = S.sum[ti].get(r.to);
+    const tgtStays = !map.has(r.to) || map.get(r.to) === r.to;
+    if (v && v.events && tgt && tgt.events && tgtStays) merges.push(S.song.tracks[ti].name);
+  }
+  if (r.from === r.to) out.push('<span class="x">From and To are the same CC, so this rule does nothing.</span>');
+  if (S.rules.some((x, j) => j < i && x.scope === r.scope && x.from === r.from)) out.push('<span class="x">Another rule above already remaps this CC for the same tracks. The later rule wins.</span>');
+  if (merges.length) out.push('<span class="w">CC ' + r.to + ' already has data on ' + esc(merges.join(', ')) + '. The two will be merged into one lane.</span>');
+  if (r.to >= 120) out.push('<span class="w">CC 120–127 are channel mode messages (such as All Notes Off), so avoid them as a target.</span>');
+  const head = r.from === r.to ? '' : (ev ? 'Moves ' + ev + ' event' + (ev === 1 ? '' : 's') + ' in ' + parts + ' part' + (parts === 1 ? '' : 's') + '.' : 'No recorded CC ' + r.from + ' data in scope, so nothing to move.');
+  return head + out.join('');
+}
+function renderRules() {
+  const trackOpts = sel => '<option value="all"' + (sel === 'all' ? ' selected' : '') + '>All tracks</option>' + S.song.tracks.map((t, i) => '<option value="' + i + '"' + (sel === i ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('');
+  $('rules').innerHTML = S.rules.map((r, i) => {
+    const found = ccsIn(r.scope);
+    if (!found.has(r.from)) found.set(r.from, { events: 0 });
+    const fromOpts = [...found].sort((a, b) => a[0] - b[0]).map(([cc, v]) => '<option value="' + cc + '"' + (cc === r.from ? ' selected' : '') + '>' + esc(ccLabel(cc)) + ' (' + v.events + ')</option>').join('')
+      + '<optgroup label="Any CC">' + toOptions(-1) + '</optgroup>';
+    return '<div class="rule" data-i="' + i + '">'
+      + '<div class="scope"><label for="sc' + i + '">Track</label><select id="sc' + i + '" data-k="scope">' + trackOpts(r.scope) + '</select></div>'
+      + '<div><label for="fr' + i + '">From</label><select id="fr' + i + '" data-k="from">' + fromOpts + '</select></div>'
+      + '<div class="arrow" aria-hidden="true">→</div>'
+      + '<div><label for="to' + i + '">To</label><select id="to' + i + '" data-k="to">' + toOptions(r.to) + '</select></div>'
+      + '<button class="del" data-del="' + i + '" aria-label="Remove rule">×</button>'
+      + '<div class="info">' + ruleInfo(r, i) + '</div></div>';
+  }).join('') || '<p class="note">No rules yet. Add one to choose a CC to move.</p>';
+  updateSummary();
+}
+function effectiveRules() { return S.rules.filter(r => r.from !== r.to); }
+function updateSummary() {
+  const n = effectiveRules().length;
+  $('export').disabled = !n;
+  $('summary').textContent = n ? n + ' rule' + (n === 1 ? '' : 's') + ' will be applied.' : 'Add a rule to enable download.';
+}
+
+$('rules').addEventListener('change', e => {
+  const row = e.target.closest('.rule'); if (!row) return;
+  const r = S.rules[+row.dataset.i], k = e.target.dataset.k, v = e.target.value;
+  if (k === 'scope') { r.scope = v === 'all' ? 'all' : +v; }
+  else r[k] = +v;
+  renderRules();
+  const el = document.getElementById(({ scope: 'sc', from: 'fr', to: 'to' })[k] + row.dataset.i); if (el) el.focus();
+});
+$('rules').addEventListener('click', e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  S.rules.splice(+b.dataset.del, 1); renderRules(); $('add').focus();
+});
+$('add').addEventListener('click', () => {
+  const last = S.rules[S.rules.length - 1];
+  const scope = last ? last.scope : 'all';
+  const used = new Set(S.rules.filter(r => r.scope === scope).map(r => r.from));
+  const cand = [...ccsIn(scope).keys()].find(cc => !used.has(cc));
+  const from = cand !== undefined ? cand : 1;
+  S.rules.push({ scope, from, to: from === 1 ? 11 : 1 });
+  renderRules();
+  const i = S.rules.length - 1; const el = $('fr' + i); if (el) el.focus();
+});
+
+$('export').addEventListener('click', async () => {
+  const res = $('result'); res.className = ''; res.textContent = 'Remapping…';
+  const btn = $('export'); btn.disabled = true;
+  try {
+    const out = await applyRemap(S.song, effectiveRules());
+    if (!out.files) { res.textContent = 'Nothing to change: none of the rules matched recorded CC data.'; return; }
+    const base = S.name + '-remapped';
+    const what = 'Moved ' + out.moved + ' CC event' + (out.moved === 1 ? '' : 's') + ' in ' + out.files + ' part' + (out.files === 1 ? '' : 's') + (out.merged ? ' (' + out.merged + ' merged into existing lanes)' : '') + '.';
+    try {
+      const saved = await SongFile.saveFile(out.blob, base + '.song');
+      res.textContent = what + ' Saved ' + saved + (/\.zip$/i.test(saved) ? '. Remove .zip from the name before opening it.' : '.');
+    } catch (err) {
+      const c = err && err.code;
+      res.className = c === 'declined' ? '' : 'err';
+      res.textContent = c === 'declined' ? 'Download cancelled. Click again when you are ready.' : c === 'rate_limited' ? 'A save prompt is already open. Finish it, then try again.' : c === 'unavailable' ? 'Downloads are not available in this view of the page.' : 'The download could not start (' + (c || err.message || 'unknown error') + ').';
+    }
+  } catch (e) { res.className = 'err'; res.textContent = 'Something went wrong: ' + (e.message || e); }
+  finally { updateSummary(); }
+});
+}
+</script>
+</body>
+</html>
