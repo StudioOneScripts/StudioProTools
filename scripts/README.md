@@ -13,4 +13,4 @@ Install by copying the `.package` into Studio Pro's Scripts folder and restartin
 
 | Package | What it does |
 |---|---|
-| `probe/` | Read-only test of what the scripting API allows: writing binary files, and reading tracks, parts, notes and controller data. Writes a report to the Studio Pro user folder. |
+| `probe/` | Read-only test (v1.1) of what the scripting API allows: writing binary files, and reading tracks, parts, notes and controller data. Writes a report to the Studio Pro user folder. |

@@ -7,7 +7,7 @@
 
 var REPORT = 'StudioProTools-probe-report.txt';
 var lines = [];
-function log(s) { lines.push(String(s)); }
+function log(s) { lines.push(String(s)); try { Host.Console.writeLine(String(s)); } catch (e) {} }
 
 var SKIP = { constructor: 1, hasOwnProperty: 1, isPrototypeOf: 1, propertyIsEnumerable: 1, toLocaleString: 1, toString: 1, valueOf: 1,
   __defineGetter__: 1, __defineSetter__: 1, __lookupGetter__: 1, __lookupSetter__: 1, __proto__: 1 };
@@ -86,6 +86,18 @@ function testBytes() {
       log('text file object members: ' + members(f).join(', '));
       f.writeLine(all); f.close();
       log('a) createTextFile + writeLine: written');
+      // read it back inside Studio Pro (shows whether the text layer changes the characters)
+      try {
+        var rf = Host.IO.openTextFile(Host.Url('local://$USERCONTENT/StudioProTools-bytes-writeline.bin'));
+        if (rf) {
+          var back = ''; var guard = 0;
+          while (!rf.endOfStream && guard++ < 100) back += (back ? '\n' : '') + rf.readLine();
+          rf.close();
+          var diffs = 0, first = -1;
+          for (var q = 0; q < 256; q++) if (back.charCodeAt(q) !== q) { diffs++; if (first < 0) first = q; }
+          log('a) read back ' + back.length + ' chars; ' + diffs + ' differ from 0..255' + (first >= 0 ? ' (first at ' + first + ')' : ''));
+        }
+      } catch (e) { log('a) openTextFile read-back threw: ' + e); }
       // b) any other write-like methods on the same kind of object
       var g = Host.IO.createTextFile(Host.Url('local://$USERCONTENT/StudioProTools-bytes-othermethods.bin'));
       var fm = members(g);
@@ -103,22 +115,36 @@ function testBytes() {
     } else log('a) createTextFile returned nothing');
   } catch (e) { log('a) createTextFile threw: ' + e); }
 
-  // c) other file-creating functions on Host.IO, if any
+  // c) a few guessed binary-capable classes (creating an instance has no side effects; failures are expected)
+  var guesses = ['Host:MemoryStream', 'Host:BinaryStream', 'Host:FileStream', 'CCL:MemoryStream', 'CCL:BinaryStream', 'Host:ByteArray'];
+  for (var gi = 0; gi < guesses.length; gi++) {
+    try { var inst = Host.Classes.createInstance(guesses[gi]); log('c) createInstance("' + guesses[gi] + '") -> ' + describe(inst)); }
+    catch (e) { log('c) createInstance("' + guesses[gi] + '") threw: ' + e); }
+  }
+  // d) other file-creating functions on Host.IO, if any
   var io = members(Host.IO);
   for (var k = 0; k < io.length; k++) {
     var name = io[k].split(':')[0];
-    if (io[k].split(':')[1] !== 'function' || name === 'createTextFile' || !/create|open/i.test(name) || /package|xml|folder|directory/i.test(name)) continue;
+    if (io[k].split(':')[1] !== 'function' || name === 'createTextFile' || !/create|open/i.test(name) || name === 'openTextFile' || /package|xml|folder|directory/i.test(name)) continue;
     try {
       var obj = Host.IO[name](Host.Url('local://$USERCONTENT/StudioProTools-bytes-' + name + '.bin'));
-      log('c) Host.IO.' + name + '(url) -> ' + describe(obj));
-    } catch (e) { log('c) Host.IO.' + name + '(url) threw: ' + e); }
+      log('d) Host.IO.' + name + '(url) -> ' + describe(obj));
+    } catch (e) { log('d) Host.IO.' + name + '(url) threw: ' + e); }
   }
 }
 
 // ---------------------------------------------------------------- 2. song data
+function testHost() {
+  log(''); log('== 0. Host ==');
+  log('Host members: ' + members(Host).join(', '));
+  try { log('version: ' + Host.Objects.getObjectByUrl('://studioapp/Application').findParameter('appNameAndVersion').string); } catch (e) {}
+  try { log('active document: ' + describe(Host.Objects.getObjectByUrl('object://hostapp/DocumentManager/ActiveDocument'))); } catch (e) { log('active document threw: ' + e); }
+}
 function testSong(context) {
   log(''); log('== 2. Tracks, parts, notes ==');
-  var tl = context.mainTrackList;
+  var tl = null;
+  try { tl = context.mainTrackList; } catch (e) {}
+  if (!tl) try { tl = Host.Objects.getObjectByUrl('object://hostapp/DocumentManager/ActiveDocument/TrackList').mainTrackList; log('(track list from object URL)'); } catch (e) {}
   if (!tl) { log('context.mainTrackList is missing'); return; }
   log('track list members: ' + members(tl).join(', '));
   var count = tl.numTracks; log('numTracks = ' + count);
@@ -154,6 +180,7 @@ function ProbeTask() {
   this.prepareEdit = function (context) { return Host.Results.kResultOk; };
   this.performEdit = function (context) {
     log('StudioProTools probe, ' + new Date());
+    try { testHost(); } catch (e) { log('host test failed: ' + e); }
     try { testBytes(); } catch (e) { log('byte test failed: ' + e); }
     try { testSong(context); } catch (e) { log('song test failed: ' + e); }
     var where = '';
