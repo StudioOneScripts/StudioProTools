@@ -64,4 +64,5 @@ Modern JavaScript works: `let`/`const`, arrow functions, `for…of`, `String.pro
   asEventList(), getTrack(), getRoot(), getSoundVariationForNote(), getLyricsForNote().
 - Sequence iterator items list only region, offset and time objects when enumerated; note fields are read by name:
   `pitch`, `velocity` (0–1), `start`, `end`, `length` (beats), `isMuted`, `selected`.
-- `part.envelopes` and `track.envelopes` expose only `isEmpty()`: CC / pitch bend lanes are not readable this way.
+- `part.envelopes` and `track.envelopes` expose only `isEmpty()`. CC / pitch bend lanes in parts are not accessible
+  from scripts at all (confirmed earlier by a Fender developer). That is why CC tools edit the .song file instead.
