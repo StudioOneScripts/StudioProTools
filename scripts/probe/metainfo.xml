@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<MetaInformation>
-	<Attribute id="Package:ID" value="com.studioonescripts.probe"/>
-	<Attribute id="Package:Name" value="StudioProTools Probe"/>
-	<Attribute id="Package:Version" value="1.2.0"/>
-	<Attribute id="Package:Vendor" value="StudioOneScripts"/>
-</MetaInformation>

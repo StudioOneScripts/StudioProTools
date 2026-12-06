@@ -1,6 +1,6 @@
 # Studio Pro scripting notes
 
-Working knowledge for script packages (see `scripts/`). Sources: the community reference
+Working knowledge for Studio Pro script packages. Sources: the community reference
 (https://csources.github.io/Studio-Pro-Scripting-API-Reference/) and the maintainer's own tested function library.
 The API is undocumented by Fender/PreSonus: verify anything new in Studio Pro.
 
@@ -16,7 +16,7 @@ Modern JavaScript works: `let`/`const`, arrow functions, `for…of`, `String.pro
 - Read text: `Host.IO.openTextFile(url)` → `readLine()`, `endOfStream`, `close()`.
 - `$USERCONTENT` = the Studio Pro user folder (e.g. Documents/Studio Pro). The maintainer keeps script data in
   `$USERCONTENT/Script Support/<folder>/`.
-- Binary writing: unknown, being tested by `scripts/probe`.
+- Binary writing: not possible (see findings below).
 
 ## Objects
 - Track list without an edit context: `Host.Objects.getObjectByUrl("object://hostapp/DocumentManager/ActiveDocument/TrackList").mainTrackList`
@@ -46,7 +46,7 @@ Modern JavaScript works: `let`/`const`, arrow functions, `for…of`, `String.pro
 - `Host.IO`: File, findFiles, openTextFile, createTextFile, loadJsonFile, XmlTree, toBase64, fromBase64,
   openPackage, createPackage, getDevelopmentFileLocation.
 - Text file objects: `endOfStream`, `readLine`, `writeLine`, `writeString` (undocumented, returns 1).
-  **Scripts cannot write binary files** (tested with probe v1.2):
+  **Scripts cannot write binary files** (tested with a read-only probe script, Dec 2026):
   - Strings are written as **UTF-8**: characters 128–255 become two bytes each (e.g. U+0080 → `C2 80`).
   - A character 0 ends the string: nothing after it is written (`writeString` of 0–255 produced an empty file,
     `writeLine` of it produced just CRLF).
