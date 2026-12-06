@@ -64,3 +64,54 @@ Binary [UBJSON](https://ubjson.org) (big-endian). Decoded, it looks like this:
 
 `lib/songfile.js` decodes UBJSON into a type-preserving tree, so a part that isn't changed
 re-encodes byte-for-byte identical.
+
+## Session details (`metainfo.xml`)
+
+`<Attribute id="…" value="…"/>` pairs: `Media:Title`, `Media:Artist`, `Media:Album`, `Media:Songwriter`,
+`Media:Year`, `Media:Genre`, `Media:Copyright`, `Media:Tempo`, `Media:TimeSignatureNumerator/Denominator`,
+`Media:KeySignature` (`-` when unset), `Media:SampleRate`, `Media:BitDepth`, `Media:Length` (seconds),
+`Document:Title` (file title), `Document:Creator`, `Document:Generator`, `Document:Notes` (name of the notes
+file, usually `notes.txt`, which holds the song notes as plain text).
+
+## Timeline (`Song/song.xml`)
+
+- Positions with `timeFormat="2"` are in **beats** (quarter notes).
+- `TempoMapSegment tempo` is **seconds per beat** (`0.5` = 120 BPM).
+- `TimeSignatureMapSegment start numerator denominator`.
+- `ArrangerTrack` → `ArrangerEvent name start length` are the song sections (Intro, Verse, …).
+- `MarkerTrack` → `MarkerEvent name start markerType`; types 2 and 3 are the built-in Start and End markers.
+
+## Tracks (`Song/song.xml`, `List x:id="Tracks"`)
+
+In arrange order:
+- `MediaTrack mediaType="Audio"` / `"Music"` (instrument): `name`, `trackNumber`, `color` (ARGB hex),
+  `parentFolder` (folder's trackID), `global="1"` for hidden system tracks (e.g. the video's audio).
+  Child `UID x:id="channelID"` links it to its mixer channel (audio) or `MusicTrackChannel` (instrument).
+- `FolderTrack name trackID [parentFolder]`.
+- `AutomationTrack`: automation lanes shown for buses etc. (not tracks with audio).
+- Marker / Chord / Arranger / Lyrics / Video tracks.
+
+## Mixer (`Devices/audiomixer.xml`)
+
+`ChannelGroup` per kind: `AudioInput`, `AudioOutput`, `AudioTrack`, `AudioGroup` (buses), `AudioEffect`
+(FX channels), `AudioSynth` (instrument outputs), `AudioSynthBus` (multi-output instrument sums), `AudioListenBus`.
+Each channel element (`AudioTrackChannel`, `AudioGroupChannel`, …):
+
+- Attributes: `label` (display name), `gain` (**linear**, 1 = 0 dB), `pan` (0–1, 0.5 = centre), `mute`, `solo`, `color`.
+- `UID x:id="uniqueID"`: the id that tracks and connections refer to.
+- `Connection x:id="destination" friendlyName="…"`: output.
+- `Attributes x:id="RecordUnit"` → `Connection x:id="recordPort" friendlyName="…"`: input.
+- `Attributes x:id="Inserts"` (and `PostFaderInserts`, and `AudioBusMixFX` for mix engine FX on outputs):
+  one child `Attributes name="FX01" [bypass="1"]` per plugin, containing `Attributes x:id="deviceData" name="…"`
+  (user-visible name) and `Attributes x:id="classInfo" name="…" category="AudioEffect" subCategory="(Native)/EQ"`.
+  `subCategory` starting `(Native)` = built-in; otherwise it names the format (e.g. `VST3`).
+- `Attributes x:id="Sends"` → `Attributes name="Send01" level (linear) prefader bypass` with a destination `Connection`.
+
+## Instruments
+
+- `Devices/musictrackdevice.xml`: one `MusicTrackChannel` per instrument track (`uniqueID` = the track's
+  channelID). `Connection x:id="destination"` points at the instrument's `deviceData` uid (MIDI target);
+  `Connection x:id="instrumentOut"` points at the mixer channel carrying its audio (an `AudioSynthChannel`,
+  or an `AudioSynthBusChannel` for multi-output instruments).
+- `Devices/audiosynthfolder.xml`: one entry per instrument with `deviceData` and `classInfo` like an insert,
+  and `List x:id="synthChannels"` with its output channel uids.

@@ -10,6 +10,7 @@ Everything runs locally in the browser: songs are never uploaded.
 | Tool | What it does |
 |---|---|
 | [CC Remapper](cc-remapper/) | Move recorded MIDI CC data from one controller to another (e.g. CC2 → CC1) on any instrument track. |
+| [Track Sheet](track-sheet/) | Printable session sheet: details, sections, tracks with routing/levels/plugins/sends, buses, FX channels, plugin list. CSV export. |
 
 ## Layout
 
@@ -35,6 +36,7 @@ so pass your own:
 
 ```
 node tests/cc-remapper.test.js path/to/Some.song
+node tests/track-sheet.test.js path/to/Some.song
 ```
 
 ## Disclaimer

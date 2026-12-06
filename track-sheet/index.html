@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio Pro Track Sheet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a studio's paperwork - exact, readable, printable.
+   IDEA: the session track sheet clipped to the console: white paper on the charcoal desk.
+   PICTURE: the sheet itself, with a proportional song-structure strip at the top.
+   COLOUR and TYPE: console charcoal desk, white paper, lane blue headings, cable orange for muted/off; Barlow Condensed, Barlow, Plex Mono for numbers.
+   LAYOUT: toolbar, then one sheet up to 1100px; tables scroll sideways on phones; print drops everything but the sheet. */
+:root{color-scheme:light dark;--bg:light-dark(#e4e7eb,#16181b);--panel:light-dark(#fff,#202328);--line:light-dark(#d5d9df,#2f343b);--ink:light-dark(#15181c,#e8eaed);--mute:light-dark(#5b636e,#9aa3ad);--blue:light-dark(#1f6feb,#4c9bff);--cable:#ff7a1a;--bad:light-dark(#c62828,#ff7b72)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.wrap{max-width:1140px;margin:0 auto;padding:clamp(20px,4vw,40px) max(3vw,12px) 64px}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:0 16px;cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible,.drop:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.note{color:var(--mute);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.back{display:inline-block;margin-bottom:12px;color:var(--blue);text-decoration:none;font-weight:600}.back:hover{text-decoration:underline}
+.hero h1{font-size:clamp(34px,6vw,52px)}
+.hero p{margin:8px 0 0;color:var(--mute);max-width:64ch}
+.drop{margin-top:20px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;border:2px dashed var(--line);border-radius:14px;padding:18px 20px;background:var(--panel);cursor:pointer}
+.drop.over{border-color:var(--cable)}
+.drop b{font-family:"Barlow Condensed",sans-serif;font-size:22px;display:block}
+.drop .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;font-weight:600;background:var(--blue);color:#fff}
+#status{margin-top:10px;min-height:1.5em;font-weight:500}#status.err{color:var(--bad)}
+.tools{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:8px 0 18px}
+.tools label{display:inline-flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+.tools input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue)}
+</style>
+<header class="hero no-print">
+  <a class="back" href="../">← All Studio Pro tools</a>
+  <h1>Track sheet for a Studio Pro song</h1>
+  <p>Drop in a song to get a printable sheet of the session: details, song sections, every track with its routing, levels, plugins and sends, plus buses, FX channels and a list of every plugin used. Your file stays in your browser.</p>
+  <label class="drop" id="drop" tabindex="0">
+    <span class="btn">Choose song…</span>
+    <span><b>Drop a .song file here</b><span class="note">Studio One or Studio Pro. Nothing is uploaded.</span></span>
+    <input type="file" id="file" accept=".song" hidden>
+  </label>
+  <div id="status" role="status" aria-live="polite"></div>
+  <div class="tools" id="tools" hidden>
+    <button class="primary" id="print">Print or save as PDF</button>
+    <button id="csv">Download CSV</button>
+    <label><input type="checkbox" id="optNotesCol"> Blank notes column</label>
+    <label><input type="checkbox" id="optSongNotes" checked> Song notes</label>
+    <label><input type="checkbox" id="optPlugins" checked> Plugin list</label>
+    <label><input type="checkbox" id="optLand"> Landscape</label>
+  </div>
+</header>
+
+<style>
+.sheet{background:#fff;color:#15181c;border-radius:6px;box-shadow:0 1px 0 rgba(0,0,0,.06),0 12px 40px rgba(0,0,0,.18);padding:clamp(18px,3.5vw,40px);--l:#d5d9df;--m:#5b636e;--b:#1f6feb}
+.sheet h2{font-size:22px;color:var(--b);margin:28px 0 8px;display:flex;gap:10px;align-items:baseline}
+.sheet h2 small{font-family:Barlow,sans-serif;font-size:14px;color:var(--m);font-weight:500}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px 28px;align-items:end;border-bottom:3px solid #15181c;padding-bottom:16px}
+.top h1{font-size:clamp(30px,5vw,46px)}
+.top .by{margin-top:6px;font-size:18px;color:var(--m)}
+.facts{display:grid;grid-template-columns:repeat(3,auto);gap:4px 22px}
+.facts div{display:flex;flex-direction:column}
+.facts span{font-size:12px;color:var(--m)}
+.facts b{font-family:"IBM Plex Mono",monospace;font-size:15px;white-space:nowrap}
+.meta2{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:10px;font-size:14px;color:var(--m)}
+.meta2 b{color:#15181c;font-weight:600}
+@media(max-width:640px){.top{grid-template-columns:1fr}.facts{grid-template-columns:repeat(2,auto)}}
+</style>
+<article class="sheet" id="sheet" hidden></article>
+
+<style>
+.struct{display:flex;height:46px;border-radius:6px;overflow:hidden;border:1px solid var(--l)}
+.struct div{border-right:1px solid #fff;padding:4px 6px;font-size:13px;line-height:1.15;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.struct div small{display:block;opacity:.85;font-size:11px}
+.slist{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;font-size:13px;color:var(--m)}
+.slist b{color:#15181c}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--m);font-weight:600;border-bottom:2px solid #15181c;padding:6px 8px;white-space:nowrap}
+td{border-bottom:1px solid var(--l);padding:6px 8px;vertical-align:top}
+th.n{text-align:right}
+td.n{text-align:right;font-family:"IBM Plex Mono",monospace;font-size:13px;white-space:nowrap}
+td.io{white-space:nowrap}
+td.trk{min-width:11em}
+td.c{white-space:nowrap}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:baseline;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.tn{font-weight:600}
+.sub{display:block;font-size:12px;color:var(--m);font-weight:400}
+tr.fold td{background:#eef1f5;font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:16px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pl{display:block}
+.pl.off{color:var(--m);text-decoration:line-through}
+.pl i{font-style:normal;color:var(--m);font-size:12px;white-space:nowrap}
+td.snd{min-width:9em}
+.inst{display:block;font-weight:600}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:3px;padding:0 4px;margin-left:4px;color:#fff;background:#ff7a1a;vertical-align:1px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.tag.s{background:#1f6feb}
+td.blank{min-width:150px}
+.notes{white-space:pre-wrap;font-size:14px;columns:2 260px;column-gap:28px;border-top:1px solid var(--l);padding-top:10px}
+.foot{margin-top:28px;font-size:12px;color:var(--m);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
+@media print{
+  body{background:#fff}.no-print{display:none!important}.wrap{max-width:none;padding:0}
+  .sheet{box-shadow:none;padding:0;border-radius:0}
+  table{font-size:9pt}th{font-size:8pt;padding:3px 5px}td{padding:2px 5px;line-height:1.3}.scroll{overflow:visible}
+  td.n{font-size:8.5pt}.sub{display:inline;font-size:7.5pt;margin-left:5px}td.trk{min-width:0;width:24%}
+  .pl{display:inline}.pl+.pl::before{content:", "}td.blank{min-width:0;width:14%}td.snd{min-width:0;width:17%}
+  .struct{height:36px}.top h1{font-size:28pt}
+  thead{display:table-header-group}tr{break-inside:avoid}h2{break-after:avoid}
+  .sheet h2{margin-top:18px}
+}
+</style>
+
+<p class="note no-print" style="margin-top:24px">Independent tool, not made or supported by Fender or PreSonus. Volume and send levels are shown in dB from the values saved in the song. <a href="https://github.com/StudioOneScripts/StudioProTools" style="color:var(--blue)">Source on GitHub</a>.</p>
+</div>
+
+<style id="pageSize">@page{size:auto;margin:12mm}</style>
+<script src="../lib/songfile.js"></script>
+<script src="sheet.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+let S = null, fileBase = 'track-sheet';
+const SECTION_COLORS = ['#1f6feb','#ff7a1a','#2e9e6a','#8a5cf6','#d6336c','#0c8599','#b7791f','#5b636e'];
+
+function status(m, err) { $('status').textContent = m; $('status').className = err ? 'err' : ''; }
+async function openFile(f) {
+  if (!f) return;
+  if (!/\.song$/i.test(f.name)) { status('Please choose a .song file.', true); return; }
+  status('Reading ' + f.name + '…');
+  try {
+    S = await TrackSheet.buildSheet(new Uint8Array(await f.arrayBuffer()));
+    fileBase = f.name.replace(/\.song$/i, '');
+    document.title = (S.session.title || fileBase) + ' - Track Sheet';
+    render(); $('tools').hidden = false; $('sheet').hidden = false;
+    status('Loaded ' + f.name + '.');
+  } catch (e) { status(e.message || String(e), true); }
+}
+const drop = $('drop');
+$('file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } });
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); openFile(e.dataTransfer.files[0]); });
+
+const plugins = (list, extra) => (list || []).map(p => '<span class="pl' + (p.bypassed ? ' off' : '') + '">' + esc(p.plugin) + (p.label ? ' <i>(' + esc(p.label) + ')</i>' : '') + (extra ? ' <i>' + esc(extra) + '</i>' : '') + (p.format && p.format !== 'Built-in' ? ' <i>' + esc(p.format) + '</i>' : '') + (p.bypassed ? ' <i>off</i>' : '') + '</span>').join('');
+const sends = list => (list || []).map(s => '<span class="pl' + (s.bypassed ? ' off' : '') + '">' + esc(s.to) + ' <i class="mono">' + esc(s.level) + (s.prefader ? ' pre' : '') + '</i>' + (s.bypassed ? ' <i>off</i>' : '') + '</span>').join('');
+const sw = c => c ? '<span class="sw" style="background:' + esc(c) + '"></span>' : '';
+const tags = t => (t.mute ? '<span class="tag">M</span>' : '') + (t.solo ? '<span class="tag s">S</span>' : '');
+
+function render() {
+  const s = S.session, notesCol = $('optNotesCol').checked;
+  const fact = (k, v) => v ? '<div><span>' + k + '</span><b>' + esc(v) + '</b></div>' : '';
+  const m2 = (k, v) => v ? '<span>' + k + ' <b>' + esc(v) + '</b></span>' : '';
+  const nTracks = S.counts.audio + S.counts.instrument;
+  let h = '<header class="top"><div><h1>' + esc(s.title || fileBase) + '</h1>'
+    + '<div class="by">' + esc([s.artist, s.album].filter(Boolean).join(' · ')) + '</div></div>'
+    + '<div class="facts">' + fact('Tempo', s.tempo ? s.tempo + ' BPM' : '') + fact('Time signature', s.timeSig) + fact('Key', s.key)
+    + fact('Sample rate', s.sampleRate ? (s.sampleRate / 1000) + ' kHz / ' + s.bitDepth + '-bit' : '') + fact('Length', s.length)
+    + fact('Tracks', nTracks + (S.counts.instrument && S.counts.audio ? ' (' + S.counts.audio + ' audio, ' + S.counts.instrument + ' inst.)' : '')) + '</div></header>'
+    + '<div class="meta2">' + m2('Songwriter', s.songwriter) + m2('Composer', s.composer) + m2('Year', s.year) + m2('Genre', s.genre) + m2('Copyright', s.copyright)
+    + m2('File', s.fileTitle !== s.title ? s.fileTitle : '') + m2('Saved with', s.generator) + m2('By', s.creator) + '</div>';
+
+  // structure
+  if (S.sections.length) {
+    const first = S.sections[0].startBeat, last = S.sections[S.sections.length - 1], span = last.startBeat + last.lenBeat - first || 1;
+    const col = new Map(); let ci = 0;
+    for (const x of S.sections) if (!col.has(x.name)) col.set(x.name, SECTION_COLORS[ci++ % SECTION_COLORS.length]);
+    h += '<h2>Song structure <small>' + S.sections.length + ' sections</small></h2><div class="struct">'
+      + S.sections.map(x => '<div style="flex:' + (x.lenBeat / span).toFixed(4) + ' 1 0;background:' + col.get(x.name) + '" title="' + esc(x.name) + ', bar ' + esc(x.bar) + '">' + esc(x.name) + '<small>bar ' + esc(x.bar) + '</small></div>').join('') + '</div>'
+      + '<div class="slist">' + S.sections.map(x => '<span><b>' + esc(x.name) + '</b> bar ' + esc(x.bar) + ', ' + esc(x.bars) + ' bars</span>').join('') + '</div>';
+  }
+  const extras = [];
+  if (S.tempos.length > 1) extras.push('Tempo changes: ' + S.tempos.map(t => 'bar ' + t.bar + ' → ' + t.bpm + ' BPM').join(', '));
+  if (S.timeSigs.length > 1) extras.push('Time signature changes: ' + S.timeSigs.map(t => 'bar ' + t.bar + ' → ' + t.sig).join(', '));
+  if (S.markers.length) extras.push('Markers: ' + S.markers.map(mk => mk.name + ' (bar ' + mk.bar + ')').join(', '));
+  if (extras.length) h += '<div class="slist" style="margin-top:12px">' + extras.map(e => '<span>' + esc(e) + '</span>').join('') + '</div>';
+
+  // tracks
+  const nc = notesCol ? '<th>Notes</th>' : '';
+  h += '<h2>Tracks <small>' + nTracks + ' tracks' + (S.counts.folders ? ', ' + S.counts.folders + ' folder' + (S.counts.folders > 1 ? 's' : '') : '') + '</small></h2><div class="scroll"><table><thead><tr><th class="n">#</th><th>Track</th><th>Input</th><th>Output</th><th class="n">Volume</th><th class="n">Pan</th><th>Instrument / inserts</th><th>Sends</th>' + nc + '</tr></thead><tbody>';
+  for (const t of S.tracks) {
+    if (t.type === 'Folder') { h += '<tr class="fold"><td></td><td colspan="' + (notesCol ? 8 : 7) + '">' + sw(t.color) + esc(t.folder ? t.folder + ' / ' + t.name : t.name) + '</td></tr>'; continue; }
+    h += '<tr><td class="n">' + esc(t.num) + '</td><td class="trk"><span class="tn">' + sw(t.color) + esc(t.name) + '</span>' + tags(t)
+      + '<span class="sub">' + esc([t.type, t.format].filter(Boolean).join(' · ')) + '</span></td>'
+      + '<td class="io">' + esc(t.input) + '</td><td class="io">' + esc(t.output) + '</td><td class="n">' + esc(t.volume) + '</td><td class="n">' + esc(t.pan) + '</td>'
+      + '<td>' + (t.instrument ? '<span class="inst">' + esc(t.instrument.plugin) + (t.instrument.label ? ' <span class="sub" style="display:inline">(' + esc(t.instrument.label) + ')</span>' : '') + (t.instrument.format && t.instrument.format !== 'Built-in' ? ' <span class="sub" style="display:inline">' + esc(t.instrument.format) + '</span>' : '') + '</span>' : '')
+      + plugins(t.inserts) + plugins(t.post, 'post') + '</td><td class="snd">' + sends(t.sends) + '</td>' + (notesCol ? '<td class="blank"></td>' : '') + '</tr>';
+  }
+  h += '</tbody></table></div>';
+
+  // buses, fx, outputs
+  const chTable = (title, list, sub) => !list.length ? '' : '<h2>' + title + ' <small>' + list.length + '</small></h2><div class="scroll"><table><thead><tr><th>Channel</th><th>Output</th><th class="n">Volume</th><th class="n">Pan</th><th>Inserts</th><th>Sends</th>' + nc + '</tr></thead><tbody>'
+    + list.map(c => '<tr><td class="trk"><span class="tn">' + sw(c.color) + esc(c.name) + '</span>' + tags(c) + '<span class="sub">' + esc([sub, c.format].filter(Boolean).join(' · ')) + '</span></td><td class="io">' + esc(c.output) + '</td><td class="n">' + esc(c.volume) + '</td><td class="n">' + esc(c.pan) + '</td><td>'
+      + plugins(c.inserts) + plugins(c.post, 'post-fader') + plugins(c.mixfx, 'mix engine') + '</td><td class="snd">' + sends(c.sends) + '</td>' + (notesCol ? '<td class="blank"></td>' : '') + '</tr>').join('') + '</tbody></table></div>';
+  h += chTable('Buses', S.buses, 'Bus') + chTable('FX channels', S.fx, 'FX channel') + chTable('Instrument outputs', S.synthBuses, 'Instrument') + chTable('VCA channels', S.vcas, 'VCA') + chTable('Main and outputs', S.outputs, 'Output');
+
+  if ($('optPlugins').checked && S.plugins.length) {
+    const third = S.plugins.filter(p => p.format !== 'Built-in').length;
+    h += '<h2>Plugins used <small>' + S.plugins.length + ' different, ' + (third ? third + ' third-party' : 'all built-in') + '</small></h2><div class="scroll"><table><thead><tr><th>Plugin</th><th>Format</th><th class="n">Uses</th><th>Where</th></tr></thead><tbody>'
+      + S.plugins.map(p => '<tr><td class="tn">' + esc(p.plugin) + '</td><td class="c">' + esc(p.format) + '</td><td class="n">' + p.count + (p.bypassed ? ' <span class="sub" style="display:inline">(' + p.bypassed + ' off)</span>' : '') + '</td><td>' + esc(p.where.join(', ')) + '</td></tr>').join('') + '</tbody></table></div>';
+  }
+  if ($('optSongNotes').checked && s.notes) h += '<h2>Song notes</h2><div class="notes">' + esc(s.notes) + '</div>';
+  h += '<div class="foot"><span>' + esc(fileBase) + '.song</span><span>Track sheet made ' + esc(new Date().toLocaleDateString()) + ' · studioonescripts.github.io/StudioProTools</span></div>';
+  $('sheet').innerHTML = h;
+}
+
+for (const id of ['optNotesCol', 'optSongNotes', 'optPlugins']) $(id).addEventListener('change', () => S && render());
+$('optLand').addEventListener('change', e => { $('pageSize').textContent = '@page{size:' + (e.target.checked ? 'landscape' : 'auto') + ';margin:12mm}'; });
+$('print').addEventListener('click', () => { try { window.print(); } catch (e) { status('Printing is not available here. Open the page in a normal browser tab.', true); } });
+$('csv').addEventListener('click', async () => {
+  if (!S) return;
+  try { const name = await SongFile.saveFile(new Blob(['﻿' + TrackSheet.toCSV(S)], { type: 'text/csv' }), fileBase + ' - track sheet.csv'); status('Saved ' + name + '.'); }
+  catch (e) { status(e.code === 'declined' ? 'Download cancelled.' : 'The download could not start (' + (e.code || e.message) + ').', e.code !== 'declined'); }
+});
+}
+</script>
+</body>
+</html>
