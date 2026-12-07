@@ -10,7 +10,9 @@
   if (node) module.exports = api; else root.MidiExport = api;
 })(typeof self !== 'undefined' ? self : this, function (SF, SS) {
   'use strict';
-  const { getKey, numVal, envelopesOf, ccOf, eventsOf, loadSong } = SF;
+  const { getKey, envelopesOf, ccOf, eventsOf, loadSong } = SF;
+  // Number from a UBJSON node; anything missing or not numeric (null, string, object) counts as 0.
+  const numVal = n => { const v = n ? Number(n.v) : 0; return Number.isFinite(v) ? v : 0; };
 
   // ---------- General MIDI ----------
   const GM = ['Acoustic Grand Piano','Bright Acoustic Piano','Electric Grand Piano','Honky-tonk Piano','Electric Piano 1','Electric Piano 2','Harpsichord','Clavinet',
@@ -96,7 +98,7 @@
     const { song, session, tracks } = data;
     const firstTs = session.tsMap[0] || { num: 4, den: 4 };
     const lead = opts.leadIn ? firstTs.num * 4 / firstTs.den : 0;
-    const tick = beats => Math.max(0, Math.round((beats + lead) * ppq));
+    const tick = beats => { const t = Math.round((beats + lead) * ppq); return Number.isFinite(t) && t > 0 ? Math.min(t, 0x0FFFFFFF) : 0; };
     const ev = []; let seq = 0;
     // priority: 0 meta, 1 sysex, 2 setup, 3 note off, 4 controllers, 5 note on
     const push = (t, pri, bytes) => ev.push({ t, pri, seq: seq++, bytes });
@@ -146,7 +148,7 @@
         for (const n of evs ? evs.v.items : []) {
           const s = numVal((getKey(n, 'start') || {}).v), len = numVal((getKey(n, 'length') || {}).v);
           if (s < lo - 1e-9 || s >= hi - 1e-9) continue;
-          const pitch = numVal((getKey(n, 'pitch') || {}).v) + (p.transpose || 0);
+          const pitch = Math.round(numVal((getKey(n, 'pitch') || {}).v) + (p.transpose || 0));
           if (pitch < 0 || pitch > 127) continue;
           const vel = clamp(Math.round(numVal((getKey(n, 'velocity') || {}).v) * 127), 1, 127);
           const on = tick(base + s); let off = tick(base + Math.min(s + len, hi)); if (off <= on) off = on + 1;
@@ -173,6 +175,7 @@
       }
     });
 
+    for (const e of ev) if (e.bytes[0] < 0xF0) for (let k = 1; k < e.bytes.length; k++) e.bytes[k] = Number.isFinite(e.bytes[k]) ? Math.max(0, Math.min(127, e.bytes[k] | 0)) : 0;
     ev.sort((x, y) => x.t - y.t || x.pri - y.pri || x.seq - y.seq);
     // overlapping same-pitch notes on one channel (e.g. merged tracks): only release when the last one ends
     const out = [];
@@ -191,13 +194,13 @@
   }
 
   // ---------- SMF writer ----------
-  function vlq(n) { const b = [n & 0x7F]; while ((n >>= 7)) b.unshift((n & 0x7F) | 0x80); return b; }
+  function vlq(n) { n = Number.isFinite(n) && n > 0 ? Math.min(Math.floor(n), 0x0FFFFFFF) : 0; const b = [n & 0x7F]; while ((n >>>= 7)) b.unshift((n & 0x7F) | 0x80); return b; }
   function writeType0(events, ppq) {
     const trk = []; let prev = 0;
     for (const e of events) {
-      trk.push(...vlq(e.t - prev)); prev = e.t;
-      if (e.bytes[0] === 0xF0) trk.push(0xF0, ...vlq(e.bytes.length - 2), ...e.bytes.slice(2)); // F0 <len> data... F7
-      else trk.push(...e.bytes);
+      const t = Math.max(prev, e.t | 0); for (const x of vlq(t - prev)) trk.push(x); prev = t;
+      if (e.bytes[0] === 0xF0) { trk.push(0xF0); for (const x of vlq(e.bytes.length - 2)) trk.push(x); for (const x of e.bytes.slice(2)) trk.push(x); } // F0 <len> data... F7
+      else for (const x of e.bytes) trk.push(x & 0xFF);
     }
     const out = new Uint8Array(14 + 8 + trk.length), dv = new DataView(out.buffer);
     out.set([0x4D, 0x54, 0x68, 0x64], 0); dv.setUint32(4, 6); dv.setUint16(8, 0); dv.setUint16(10, 1); dv.setUint16(12, ppq);
