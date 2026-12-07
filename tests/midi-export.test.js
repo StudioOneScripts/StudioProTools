@@ -23,24 +23,29 @@ function parse(b) {
 }
 
 function testReindex() {
-  // 4 tracks on 1, 2 (drums on 10), 3 with sounds 0, 33, kit, 48; track 1 and 3 merged on channel 1 afterwards
-  const ch = Array.from({ length: 16 }, () => ({ program: 0, set: false }));
-  ch[0] = { program: 0, set: true }; ch[1] = { program: 33, set: true }; ch[2] = { program: 48, set: true }; ch[9] = { program: 32, set: true };
-  const a = [{ include: true, channel: 0 }, { include: true, channel: 1 }, { include: true, channel: 9 }, { include: true, channel: 2 }];
-  // switch off track 0: others move up, sounds follow
-  a[0].include = false; a[0].program = ch[0].program; a[0].detached = true;
-  let c = M.reindexChannels(a, ch);
-  assert.deepStrictEqual(a.map(x => x.include ? x.channel : '-'), ['-', 0, 9, 1]);
-  assert.strictEqual(c[0].program, 33); assert.strictEqual(c[1].program, 48); assert.strictEqual(c[9].program, 32);
-  // switch it back on: it returns to channel 1 with its own sound, others move back down
-  a[0].include = true; c = M.reindexChannels(a, c);
-  assert.deepStrictEqual(a.map(x => x.channel), [0, 1, 9, 2]);
-  assert.deepStrictEqual([c[0].program, c[1].program, c[2].program], [0, 33, 48]);
-  // merged tracks stay merged
-  a[3].channel = 1; c[1] = { program: 33, set: true };
-  a[0].include = false; a[0].program = c[0].program; a[0].detached = true; c = M.reindexChannels(a, c);
-  assert.deepStrictEqual(a.slice(1).map(x => x.channel), [0, 9, 0]);
-  console.log('ok  unticking a track renumbers the other channels and keeps their sounds');
+  const fresh = () => Array.from({ length: 16 }, () => ({ program: 0, set: false }));
+  // 18 melodic tracks (programs 0..17) plus a drum track: at load, channels wrap after 15
+  const pool = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
+  const a = Array.from({ length: 18 }, (_, i) => ({ include: true, channel: pool[i % 15], program: i }));
+  a.splice(4, 0, { include: true, channel: M.DRUM_CH, program: 0 });
+  let c = fresh(); c[M.DRUM_CH] = { program: 0, set: true };
+  c = M.reindexChannels(a, c);
+  const melodic = () => a.filter(x => x.include && x.channel !== M.DRUM_CH).map(x => x.channel + 1);
+  assert.deepStrictEqual(melodic().slice(0, 15), [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16]);
+  // untick three tracks: everything fits, no wrap, channels run up to 16 and each keeps its own sound
+  for (const i of [1, 2, 3]) { a[i].include = false; a[i].detached = true; }
+  c = M.reindexChannels(a, c);
+  assert.deepStrictEqual(melodic(), [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16]);
+  assert.strictEqual(a[4].channel, M.DRUM_CH, 'drums stay on 10');
+  const last = a[a.length - 1]; assert.strictEqual(last.channel, 15); assert.strictEqual(c[15].program, last.program);
+  // tick one back: it returns in list order with its own sound
+  a[1].include = true; c = M.reindexChannels(a, c);
+  assert.strictEqual(a[1].channel, 1); assert.strictEqual(c[1].program, 1);
+  // a merge chosen by the user survives renumbering
+  a[5].shared = true; a[6].shared = true; a[6].channel = a[5].channel;
+  a[1].include = false; a[1].detached = true; c = M.reindexChannels(a, c);
+  assert.strictEqual(a[5].channel, a[6].channel, 'user merge kept');
+  console.log('ok  channels renumber up to 16 without wrapping, sounds follow tracks, user merges are kept');
 }
 
 (async () => {

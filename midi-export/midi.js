@@ -37,7 +37,7 @@
   // Guess a GM sound from a track/instrument name. Returns { drums } or { program }.
   const GUESS = [
     [/drum|kit\b|perc|beat|kick|snare|\bhh\b|hi-?hat|\btom|cymbal|impact|groove ?agent|battery|superior|\bbfd|ezdrummer|addictive drums/i, 'drums'],
-    [/fretless/i, 35], [/slap/i, 36], [/synth ?bass|sub ?bass|\b808/i, 38], [/upright|double bass|acoustic bass|contrabass/i, 32], [/pick(ed)? bass/i, 34], [/bass/i, 33],
+    [/bassoon/i, 70], [/contrabass|double bass|basses\b/i, 43], [/fretless/i, 35], [/slap/i, 36], [/synth ?bass|sub ?bass|\b808/i, 38], [/upright|acoustic bass/i, 32], [/pick(ed)? bass/i, 34], [/bass/i, 33],
     [/e\.? ?piano|epiano|rhodes|wurli|electric piano/i, 4], [/harpsi/i, 6], [/clav/i, 7], [/organ|b3|hammond/i, 16], [/piano|grand|keys/i, 0],
     [/glock|bell/i, 9], [/vibe|vibraphone/i, 11], [/marimba/i, 12], [/xylo/i, 13], [/celesta/i, 8],
     [/nylon|classical g/i, 24], [/acoustic g|ac\.? ?g|steel g/i, 25], [/dist|crunch|heavy/i, 30], [/overdrive|drive/i, 29], [/jazz g/i, 26], [/mute(d)? g/i, 28], [/guit|gtr|\bgit\b/i, 27],
@@ -206,23 +206,26 @@
   }
 
   /**
-   * Renumber channels after tracks are switched on or off. Channel groups (tracks sharing a channel) get
-   * channels 1, 2, 3... (skipping 10) in track-list order, and each group keeps its sound. Drum tracks stay on 10.
-   * A track switched off keeps its sound in a.program and is marked detached, so when it is switched back on
-   * it gets a channel of its own instead of joining whichever group now has its old number.
+   * Renumber channels: each track gets the next channel 1, 2, 3... (skipping 10) in track-list order, and keeps
+   * its sound (a.program). Tracks the user put on the same channel on purpose (a.shared) stay together as one group.
+   * Drum tracks stay on 10. A track switched off (a.detached) gets a fresh channel when switched back on.
+   * Beyond 15 melodic groups the channels wrap, so later tracks merge with earlier ones.
    * Mutates assign; returns the new 16-entry channels array.
    */
   function reindexChannels(assign, channels) {
     const pool = [...Array(16).keys()].filter(c => c !== DRUM_CH);
     const out = Array.from({ length: 16 }, (_, c) => (c === DRUM_CH ? channels[DRUM_CH] : { program: 0, set: false }));
     const groups = new Map(); let n = 0;
-    const key = (a, i) => (a.detached ? 'd' + i : a.channel);
+    const key = (a, i) => (a.detached ? 'd' + i : a.shared ? 'c' + a.channel : 'u' + i);
     assign.forEach((a, i) => {
       if (!a.include || a.channel === DRUM_CH || groups.has(key(a, i))) return;
       const ch = pool[n++ % pool.length]; groups.set(key(a, i), ch);
-      if (!out[ch].set) out[ch] = { program: a.detached ? a.program : channels[a.channel].program, set: true };
+      if (!out[ch].set) out[ch] = { program: a.program | 0, set: true };
     });
-    assign.forEach((a, i) => { if (a.include && a.channel !== DRUM_CH) { a.channel = groups.get(key(a, i)); a.detached = false; } });
+    assign.forEach((a, i) => {
+      if (!a.include || a.channel === DRUM_CH) return;
+      a.channel = groups.get(key(a, i)); a.detached = false; // a.program is kept, so a track merged only by wrap-around gets its own sound back later
+    });
     return out;
   }
 
