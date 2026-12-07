@@ -87,6 +87,12 @@ file, usually `notes.txt`, which holds the song notes as plain text).
 - Positions with `timeFormat="2"` are in **beats** (quarter notes).
 - `TempoMapSegment tempo` is **seconds per beat** (`0.5` = 120 BPM).
 - `TimeSignatureMapSegment start numerator denominator`.
+- **Scratch Pads** live on the same timeline far beyond the song: each starts at a multiple of 2,400,000 beats
+  (2,400,000, 4,800,000, …) with its own copy of the tempo and time-signature segments, and its parts are
+  ordinary `MusicPart`s with `start` there. Tools treat anything at or after beat 1,000,000
+  (`SongFile.SCRATCH_PAD_BEAT`) as Scratch Pad material and leave it out. Never convert those positions to MIDI
+  ticks unchecked: 4.8M beats × 960 ticks overflows 32-bit integer maths.
+- Notes can carry `mute: 1` (a muted note inside a part).
 - `ArrangerTrack` → `ArrangerEvent name start length` are the song sections (Intro, Verse, …).
 - `MarkerTrack` → `MarkerEvent name start markerType`; types 2 and 3 are the built-in Start and End markers.
 

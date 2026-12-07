@@ -64,6 +64,7 @@
       const info = byId.get(t.id) || {};
       let notes = 0, ccs = 0, notesAll = 0;
       for (const p of t.parts) {
+        if (p.scratchPad) continue; // Scratch Pad parts aren't in the arrangement
         const part = song.parts.get(song.pool[p.clipId]); if (!part) continue;
         const ev = getKey(part.doc, 'events'), n = ev ? ev.v.items.length : 0; notesAll += n;
         if (p.mute) continue;
@@ -108,11 +109,15 @@
     // header metas
     meta(0, 0x03, text(session.session.title || 'Untitled'));
     if (session.session.copyright) meta(0, 0x02, text(session.session.copyright));
-    const tempos = session.tempoMap.length ? session.tempoMap : [{ start: 0, spb: 60 / (session.session.tempo || 120) }];
-    tempos.forEach((tp, i) => { const us = Math.round(tp.spb * 1e6); meta(i === 0 ? 0 : tick(tp.start), 0x51, [(us >> 16) & 255, (us >> 8) & 255, us & 255]); });
-    const tss = session.tsMap.length ? session.tsMap : [{ start: 0, num: 4, den: 4 }];
-    tss.forEach((s, i) => meta(i === 0 ? 0 : tick(s.start), 0x58, [s.num, Math.round(Math.log2(s.den)), 24, 8]));
-    if (opts.markers) for (const s of session.sections) meta(tick(s.startBeat), 0x06, text(s.name));
+    // Tempo and time signature: only real changes. Studio Pro also stores far-future copies of the last
+    // segment (e.g. at beat 2,400,000); those repeat the same values and are dropped here.
+    const tempos = (session.tempoMap.length ? session.tempoMap : [{ start: 0, spb: 60 / (session.session.tempo || 120) }])
+      .map(tp => ({ t: tick(tp.start), us: Math.round(tp.spb * 1e6) })).filter(tp => Number.isFinite(tp.us) && tp.us > 0);
+    const tss = (session.tsMap.length ? session.tsMap : [{ start: 0, num: 4, den: 4 }]).map(s => ({ t: tick(s.start), num: s.num, den: s.den }));
+    const timeline = []; // written once the end of the music is known
+    let lastUs = null; tempos.forEach((tp, i) => { const us = Math.min(tp.us, 0xFFFFFF); if (us === lastUs) return; lastUs = us; timeline.push({ t: i === 0 ? 0 : tp.t, type: 0x51, data: [(us >> 16) & 255, (us >> 8) & 255, us & 255] }); });
+    let lastSig = null; tss.forEach((s, i) => { const sig = s.num + '/' + s.den; if (sig === lastSig) return; lastSig = sig; timeline.push({ t: i === 0 ? 0 : s.t, type: 0x58, data: [s.num, Math.round(Math.log2(s.den)), 24, 8] }); });
+    if (opts.markers) for (const s of session.sections) timeline.push({ t: tick(s.startBeat), type: 0x06, data: text(s.name) });
 
     // GM system on
     push(0, 1, [0xF0, 0x05, 0x7E, 0x7F, 0x09, 0x01, 0xF7]);
@@ -138,6 +143,7 @@
       const a = opts.assign[ti]; if (!a.include || (opts.skipMuted && t.mute)) return;
       const ch = a.channel;
       for (const p of t.parts) {
+        if (p.scratchPad) continue;
         const part = song.parts.get(song.pool[p.clipId]);
         if (!part) continue;
         if (p.mute && opts.skipMuted) { stats.skippedParts++; continue; }
@@ -148,6 +154,7 @@
         for (const n of evs ? evs.v.items : []) {
           const s = numVal((getKey(n, 'start') || {}).v), len = numVal((getKey(n, 'length') || {}).v);
           if (s < lo - 1e-9 || s >= hi - 1e-9) continue;
+          if (opts.skipMuted && numVal((getKey(n, 'mute') || {}).v)) continue; // note muted inside the part
           const pitch = Math.round(numVal((getKey(n, 'pitch') || {}).v) + (p.transpose || 0));
           if (pitch < 0 || pitch > 127) continue;
           const vel = clamp(Math.round(numVal((getKey(n, 'velocity') || {}).v) * 127), 1, 127);
@@ -175,6 +182,8 @@
       }
     });
 
+    const musicEnd = ev.reduce((m, e) => (e.pri >= 3 ? Math.max(m, e.t) : m), 0);
+    for (const m of timeline) if (m.t === 0 || m.t <= musicEnd) meta(m.t, m.type, m.data);
     for (const e of ev) if (e.bytes[0] < 0xF0) for (let k = 1; k < e.bytes.length; k++) e.bytes[k] = Number.isFinite(e.bytes[k]) ? Math.max(0, Math.min(127, e.bytes[k] | 0)) : 0;
     ev.sort((x, y) => x.t - y.t || x.pri - y.pri || x.seq - y.seq);
     // overlapping same-pitch notes on one channel (e.g. merged tracks): only release when the last one ends
