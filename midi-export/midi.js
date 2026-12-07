@@ -205,5 +205,26 @@
     return out;
   }
 
-  return { GM, FAMILIES, DRUM_KITS, DRUM_CH, guessSound, loadForExport, buildMidi };
+  /**
+   * Renumber channels after tracks are switched on or off. Channel groups (tracks sharing a channel) get
+   * channels 1, 2, 3... (skipping 10) in track-list order, and each group keeps its sound. Drum tracks stay on 10.
+   * A track switched off keeps its sound in a.program and is marked detached, so when it is switched back on
+   * it gets a channel of its own instead of joining whichever group now has its old number.
+   * Mutates assign; returns the new 16-entry channels array.
+   */
+  function reindexChannels(assign, channels) {
+    const pool = [...Array(16).keys()].filter(c => c !== DRUM_CH);
+    const out = Array.from({ length: 16 }, (_, c) => (c === DRUM_CH ? channels[DRUM_CH] : { program: 0, set: false }));
+    const groups = new Map(); let n = 0;
+    const key = (a, i) => (a.detached ? 'd' + i : a.channel);
+    assign.forEach((a, i) => {
+      if (!a.include || a.channel === DRUM_CH || groups.has(key(a, i))) return;
+      const ch = pool[n++ % pool.length]; groups.set(key(a, i), ch);
+      if (!out[ch].set) out[ch] = { program: a.detached ? a.program : channels[a.channel].program, set: true };
+    });
+    assign.forEach((a, i) => { if (a.include && a.channel !== DRUM_CH) { a.channel = groups.get(key(a, i)); a.detached = false; } });
+    return out;
+  }
+
+  return { GM, FAMILIES, DRUM_KITS, DRUM_CH, guessSound, loadForExport, buildMidi, reindexChannels };
 });

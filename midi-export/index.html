@@ -91,7 +91,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 </style>
 <section class="step" id="s2" hidden>
   <h2><span>2</span>Tracks</h2>
-  <p class="note" style="margin:6px 0 0">Each instrument track goes to a MIDI channel. Tracks on the same channel are merged and share one sound. Channel 10 is the GM drum channel, so it offers drum kits.</p>
+  <p class="note" style="margin:6px 0 0">Each instrument track goes to a MIDI channel. Unticking a track renumbers the others so the channels stay in order. Tracks on the same channel are merged and share one sound. Channel 10 is the GM drum channel, so it offers drum kits.</p>
   <div class="trk hdr"><span>Use</span><span>Track</span><span>Channel</span><span class="snd">GM sound</span></div>
   <div id="tracks"></div>
   <div class="warn" id="warn"></div>
@@ -117,9 +117,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <p class="note" style="margin-top:28px">Independent tool, not made or supported by Fender or PreSonus. <a href="https://github.com/StudioOneScripts/StudioProTools" style="color:var(--blue)">Source on GitHub</a>.</p>
 </div>
 
-<script src="../lib/songfile.js?v=202612060632"></script>
-<script src="../lib/session.js?v=202612060632"></script>
-<script src="midi.js?v=202612060632"></script>
+<script src="../lib/songfile.js?v=202612070438"></script>
+<script src="../lib/session.js?v=202612070438"></script>
+<script src="midi.js?v=202612070438"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -153,12 +153,12 @@ drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('
 
 const soundName = ch => ch === D ? ((M.DRUM_KITS.find(k => k[0] === channels[ch].program) || [0, 'Standard Kit'])[1]) : M.GM[channels[ch].program];
 const active = (t, i) => data.assign[i].include && !($('oMuted').checked && t.mute);
-function soundOptions(ch) {
-  const cur = channels[ch].program;
+function soundOptions(ch, cur) {
+  if (cur === undefined) cur = channels[ch].program;
   if (ch === D) return M.DRUM_KITS.map(([p, n]) => '<option value="' + p + '"' + (p === cur ? ' selected' : '') + '>' + esc(n) + '</option>').join('');
   return M.FAMILIES.map((fam, f) => '<optgroup label="' + esc(fam) + '">' + M.GM.slice(f * 8, f * 8 + 8).map((n, k) => { const p = f * 8 + k; return '<option value="' + p + '"' + (p === cur ? ' selected' : '') + '>' + (p + 1) + ' ' + esc(n) + '</option>'; }).join('') + '</optgroup>').join('');
 }
-function chOptions(sel) { let h = ''; for (let c = 0; c < 16; c++) h += '<option value="' + c + '"' + (c === sel ? ' selected' : '') + '>' + (c + 1) + (c === D ? ' (drums)' : '') + '</option>'; return h; }
+function chOptions(sel) { let h = sel < 0 ? '<option value="-1" selected>–</option>' : ''; for (let c = 0; c < 16; c++) h += '<option value="' + c + '"' + (c === sel ? ' selected' : '') + '>' + (c + 1) + (c === D ? ' (drums)' : '') + '</option>'; return h; }
 
 function renderTracks() {
   $('tracks').innerHTML = data.tracks.map((t, i) => {
@@ -166,8 +166,8 @@ function renderTracks() {
     return '<div class="trk' + (a.include ? '' : ' off') + '" data-i="' + i + '">'
       + '<input type="checkbox" data-k="include" aria-label="Include ' + esc(t.name) + '"' + (a.include ? ' checked' : '') + '>'
       + '<span class="nm">' + esc(t.name) + (t.mute ? '<span class="tag">Muted</span>' : '') + '<small>' + esc(info) + '</small></span>'
-      + '<select data-k="channel" aria-label="MIDI channel for ' + esc(t.name) + '">' + chOptions(a.channel) + '</select>'
-      + '<select class="snd" data-k="sound" aria-label="Sound for ' + esc(t.name) + '">' + soundOptions(a.channel) + '</select></div>';
+      + '<select data-k="channel" aria-label="MIDI channel for ' + esc(t.name) + '"' + (a.include ? '' : ' disabled') + '>' + chOptions(a.include || !a.detached ? a.channel : -1) + '</select>'
+      + '<select class="snd" data-k="sound" aria-label="Sound for ' + esc(t.name) + '"' + (a.include ? '' : ' disabled') + '>' + soundOptions(a.channel, a.include ? undefined : a.program) + '</select></div>';
   }).join('');
 }
 function renderModule() {
@@ -187,7 +187,14 @@ function renderAll() { renderTracks(); renderModule(); }
 $('tracks').addEventListener('change', e => {
   const row = e.target.closest('.trk'); if (!row) return;
   const i = +row.dataset.i, a = data.assign[i], k = e.target.dataset.k;
-  if (k === 'include') { a.include = e.target.checked; row.classList.toggle('off', !a.include); renderModule(); return; }
+  if (k === 'include') {
+    a.include = e.target.checked;
+    if (!a.include) { a.program = channels[a.channel].program; if (a.channel !== D) a.detached = true; }
+    channels = M.reindexChannels(data.assign, channels); // other tracks move up to fill the gap
+    renderAll();
+    const cb = document.querySelector('.trk[data-i="' + i + '"] [data-k="include"]'); if (cb) cb.focus();
+    return;
+  }
   if (k === 'channel') {
     a.channel = +e.target.value;
     if (!channels[a.channel].set) { const g = M.guessSound(data.tracks[i].name, data.tracks[i].instrument); channels[a.channel] = { program: a.channel === D ? 0 : (g && !g.drums ? g.program : 0), set: true }; }
