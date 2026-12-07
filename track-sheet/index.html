@@ -39,6 +39,7 @@ button:focus-visible,input:focus-visible,.drop:focus-visible{outline:3px solid v
 .drop b{font-family:"Barlow Condensed",sans-serif;font-size:22px;display:block}
 .drop .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;font-weight:600;background:var(--blue);color:#fff}
 #status{margin-top:10px;min-height:1.5em;font-weight:500}#status.err{color:var(--bad)}
+.savelink{display:inline-block;margin-top:8px;color:var(--blue);font-weight:600;text-decoration:underline;min-height:44px;line-height:44px}
 .tools{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:8px 0 18px}
 .tools label{display:inline-flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
 .tools input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue)}
@@ -53,6 +54,7 @@ button:focus-visible,input:focus-visible,.drop:focus-visible{outline:3px solid v
     <input type="file" id="file" accept=".song" hidden>
   </label>
   <div id="status" role="status" aria-live="polite"></div>
+  <div id="saveLink"></div>
   <div class="tools" id="tools" hidden>
     <button class="primary" id="print">Print or save as PDF</button>
     <button id="csv">Download CSV</button>
@@ -125,9 +127,9 @@ td.blank{min-width:150px}
 </div>
 
 <style id="pageSize">@page{size:auto;margin:12mm}</style>
-<script src="../lib/songfile.js?v=202612070445"></script>
-<script src="../lib/session.js?v=202612070445"></script>
-<script src="sheet.js?v=202612070445"></script>
+<script src="../lib/songfile.js?v=202612070448"></script>
+<script src="../lib/session.js?v=202612070448"></script>
+<script src="sheet.js?v=202612070448"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -222,7 +224,7 @@ $('optLand').addEventListener('change', e => { $('pageSize').textContent = '@pag
 $('print').addEventListener('click', () => { try { window.print(); } catch (e) { status('Printing is not available here. Open the page in a normal browser tab.', true); } });
 $('csv').addEventListener('click', async () => {
   if (!S) return;
-  try { const name = await SongFile.saveFile(new Blob(['﻿' + TrackSheet.toCSV(S)], { type: 'text/csv' }), fileBase + ' - track sheet.csv'); status('Saved ' + name + '.'); }
+  try { const name = await SongFile.saveFile(new Blob(['﻿' + TrackSheet.toCSV(S)], { type: 'text/csv' }), fileBase + ' - track sheet.csv', $('saveLink')); status('Saved ' + name + '.'); }
   catch (e) { status(e.code === 'declined' ? 'Download cancelled.' : 'The download could not start (' + (e.code || e.message) + ').', e.code !== 'declined'); }
 });
 }

@@ -106,20 +106,22 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <style>
 .go{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
 #result{margin-top:12px;font-weight:500}#result.err{color:var(--bad)}
+.savelink{display:inline-block;margin-top:8px;color:var(--blue);font-weight:600;text-decoration:underline;min-height:44px;line-height:44px}
 </style>
 <section class="step" id="s3" hidden>
   <h2><span>3</span>Download</h2>
   <div class="go"><button class="primary" id="export">Download Type 0 MIDI file</button><span class="note" id="summary"></span></div>
   <div id="result" role="status" aria-live="polite"></div>
+  <div id="saveLink"></div>
   <p class="note">The file starts with a GM System On message, then bank select 0, a program change, volume and pan for each channel. Notes, CC lanes, pitch bend, tempo changes and time signatures follow. 960 ticks per quarter note.</p>
 </section>
 
 <p class="note" style="margin-top:28px">Independent tool, not made or supported by Fender or PreSonus. <a href="https://github.com/StudioOneScripts/StudioProTools" style="color:var(--blue)">Source on GitHub</a>.</p>
 </div>
 
-<script src="../lib/songfile.js?v=202612070445"></script>
-<script src="../lib/session.js?v=202612070445"></script>
-<script src="midi.js?v=202612070445"></script>
+<script src="../lib/songfile.js?v=202612070448"></script>
+<script src="../lib/session.js?v=202612070448"></script>
+<script src="midi.js?v=202612070448"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -218,7 +220,7 @@ $('export').addEventListener('click', async () => {
   const res = $('result'); res.className = ''; res.textContent = 'Building…';
   try {
     const r = M.buildMidi(data, { channels, assign: data.assign, mixer: $('oMixer').checked, skipMuted: $('oMuted').checked, markers: $('oMarkers').checked, leadIn: $('oLead').checked });
-    const name = await SongFile.saveFile(new Blob([r.bytes], { type: 'audio/midi' }), fileBase + '.mid');
+    const name = await SongFile.saveFile(new Blob([r.bytes], { type: 'audio/midi' }), fileBase + '.mid', $('saveLink'));
     res.textContent = 'Saved ' + name + ': ' + r.stats.notes + ' notes and ' + r.stats.controllers + ' controller events on ' + r.stats.channels + ' channel' + (r.stats.channels === 1 ? '' : 's') + (r.stats.skippedParts ? ', ' + r.stats.skippedParts + ' muted part' + (r.stats.skippedParts === 1 ? '' : 's') + ' left out' : '') + '.';
   } catch (e) { res.className = e.code === 'declined' ? '' : 'err'; res.textContent = e.code === 'declined' ? 'Download cancelled.' : 'Something went wrong: ' + (e.message || e.code); }
 });

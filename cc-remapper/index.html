@@ -112,6 +112,7 @@ select{min-height:44px;border-radius:8px;border:1px solid var(--line);background
 <style>
 .go{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
 #result{margin-top:14px;font-weight:500}
+.savelink{display:inline-block;margin-top:8px;color:var(--blue);font-weight:600;text-decoration:underline;min-height:44px;line-height:44px}
 #result.err{color:var(--bad)}
 .howto{margin:14px 0 0;padding-left:20px;color:var(--mute);font-size:14px}
 .howto li{margin:4px 0}
@@ -120,6 +121,7 @@ select{min-height:44px;border-radius:8px;border:1px solid var(--line);background
   <h2><span>3</span>Download the remapped song</h2>
   <div class="go"><button class="primary" id="export" disabled>Download remapped song</button><span class="note" id="summary"></span></div>
   <div id="result" role="status" aria-live="polite"></div>
+  <div id="saveLink"></div>
   <ol class="howto">
     <li id="renameTip" hidden>Here the file downloads as <b>…song.zip</b>. Delete the <b>.zip</b> at the end of the name so it ends in <b>.song</b>. On Windows, turn on File name extensions in File Explorer's View menu to see it.</li>
     <li>Save it in the original song's folder so Studio Pro finds the song's audio and other media.</li>
@@ -131,8 +133,8 @@ select{min-height:44px;border-radius:8px;border:1px solid var(--line);background
 <p class="note" style="margin-top:28px">Independent tool. It isn't made or supported by Fender or PreSonus. Tested with songs saved by Studio Pro 8.2. <a href="https://github.com/StudioOneScripts/StudioProTools" style="color:var(--blue)">Source on GitHub</a>.</p>
 </div>
 
-<script src="../lib/songfile.js?v=202612070445"></script>
-<script src="remap.js?v=202612070445"></script>
+<script src="../lib/songfile.js?v=202612070448"></script>
+<script src="remap.js?v=202612070448"></script>
 <script>
 {
 const { loadSong, ccName } = SongFile;
@@ -268,7 +270,7 @@ $('export').addEventListener('click', async () => {
     const base = S.name + '-remapped';
     const what = 'Moved ' + out.moved + ' CC event' + (out.moved === 1 ? '' : 's') + ' in ' + out.files + ' part' + (out.files === 1 ? '' : 's') + (out.merged ? ' (' + out.merged + ' merged into existing lanes)' : '') + '.';
     try {
-      const saved = await SongFile.saveFile(out.blob, base + '.song');
+      const saved = await SongFile.saveFile(out.blob, base + '.song', $('saveLink'));
       res.textContent = what + ' Saved ' + saved + (/\.zip$/i.test(saved) ? '. Remove .zip from the name before opening it.' : '.');
     } catch (err) {
       const c = err && err.code;
